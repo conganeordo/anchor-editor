@@ -128,6 +128,9 @@
                       "minimum": 0
                     },
                     "minItems": 0
+                  },
+                  "curve": {
+                    "$ref": "#/$defs/curve"
                   }
                 },
                 "required": [
@@ -296,24 +299,7 @@
                       ]
                     },
                     "curve": {
-                      "oneOf": [
-                        {
-                          "enum": [
-                            "linear",
-                            "step"
-                          ]
-                        },
-                        {
-                          "type": "array",
-                          "items": {
-                            "type": "number",
-                            "minimum": 0,
-                            "maximum": 1
-                          },
-                          "minItems": 2,
-                          "maxItems": 2
-                        }
-                      ]
+                      "$ref": "#/$defs/curve"
                     }
                   },
                   "required": [
@@ -504,24 +490,7 @@
                       "maximum": 1
                     },
                     "curve": {
-                      "oneOf": [
-                        {
-                          "enum": [
-                            "linear",
-                            "step"
-                          ]
-                        },
-                        {
-                          "type": "array",
-                          "items": {
-                            "type": "number",
-                            "minimum": 0,
-                            "maximum": 1
-                          },
-                          "minItems": 2,
-                          "maxItems": 2
-                        }
-                      ]
+                      "$ref": "#/$defs/curve"
                     }
                   },
                   "required": [
@@ -570,24 +539,7 @@
                       "type": "number"
                     },
                     "curve": {
-                      "oneOf": [
-                        {
-                          "enum": [
-                            "linear",
-                            "step"
-                          ]
-                        },
-                        {
-                          "type": "array",
-                          "items": {
-                            "type": "number",
-                            "minimum": 0,
-                            "maximum": 1
-                          },
-                          "minItems": 2,
-                          "maxItems": 2
-                        }
-                      ]
+                      "$ref": "#/$defs/curve"
                     }
                   },
                   "required": [
@@ -613,24 +565,7 @@
                       "maximum": 100
                     },
                     "curve": {
-                      "oneOf": [
-                        {
-                          "enum": [
-                            "linear",
-                            "step"
-                          ]
-                        },
-                        {
-                          "type": "array",
-                          "items": {
-                            "type": "number",
-                            "minimum": 0,
-                            "maximum": 1
-                          },
-                          "minItems": 2,
-                          "maxItems": 2
-                        }
-                      ]
+                      "$ref": "#/$defs/curve"
                     }
                   },
                   "required": [
@@ -717,6 +652,36 @@
         "soft",
         "assets",
         "variant"
+      ]
+    },
+    "curve": {
+      "oneOf": [
+        {
+          "enum": [
+            "linear",
+            "step"
+          ]
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "minItems": 4,
+          "maxItems": 4
+        }
       ]
     }
   }

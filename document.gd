@@ -126,7 +126,7 @@ static func read_frames(r,frames):
 	return true
 
 static func valid_pose(r,s):
-	if not s is Dictionary or not s.get("p") is Array or not s.get("v") is Array: return false
+	if not s is Dictionary or not r.Motion.valid_curve(s.get("curve","linear")) or not s.get("p") is Array or not s.get("v") is Array: return false
 	if s.p.size()!=r.points.size() or s.v.size()!=r.layers.size(): return false
 	for p in s.p:
 		if not p is Vector2 or not p.is_finite(): return false

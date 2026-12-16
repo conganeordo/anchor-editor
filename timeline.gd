@@ -463,4 +463,7 @@ func paste_keys():
 	if batch.size()==1 and active().prop==batch[0].lane.prop:
 		batch[0].lane=active()
 	var earliest=batch.map(func(m): return m.key.t).min()
+	if batch.size()==1 and active().prop!=batch[0].lane.prop:
+		e.refresh("请选择相同类型的轨道")
+		return
 	apply_batch(batch,roundi(e.frame)-earliest,true)

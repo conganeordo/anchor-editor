@@ -198,8 +198,13 @@ func record():
 			obj["base_"+channel]=prior_value
 		var interpolation="step" if channel=="variant" else curve
 		if track.is_empty() and frame>0: r.Motion.put(track,0,prior_value,interpolation)
+		for k in track:
+			if k.t==int(frame): interpolation=k.curve
 		r.Motion.put(track,int(frame),obj.get(channel,default_value),interpolation)
-	else: r.keys[int(frame)]=r.pose()
+	else:
+		var value=r.pose()
+		value.curve=r.keys.get(int(frame),{}).get("curve",curve)
+		r.keys[int(frame)]=value
 	refresh("已记录第 %d 帧"%frame)
 	timeline.reveal()
 
@@ -1137,21 +1142,50 @@ func record_property(prop):
 	channel=prop
 	record()
 
+func current_curve():
+	var item=timeline.active()
+	if item.prop in ["variant","event"]: return "step"
+	var k=timeline.Tracks.entry(r,item,int(round(frame)))
+	return k.curve if k!=null else curve
+
 func curve_name():
-	if subject()==null: return "线性 · 全身"
-	if channel=="variant": return "阶跃"
-	if channel=="pose": return "线性 · 全身"
-	if curve is Array: return "贝塞尔曲线"
-	return "线性" if curve=="linear" else "阶跃"
+	var current=current_curve()
+	if current is Array: return "贝塞尔曲线"
+	return "曲线 · 线性" if current=="linear" else "曲线 · 阶跃"
 
 func edit_curve():
-	if subject()==null or channel=="variant":
-		refresh("点击左下切换到锚点或透明度轨道后可编辑插值")
+	var marks=timeline.selections.duplicate()
+	if marks.is_empty(): marks=[{"lane":timeline.active(),"t":int(round(frame))}]
+	marks=marks.filter(func(m): return m.lane.prop not in ["event","variant"])
+	if marks.is_empty():
+		refresh("贴图和事件为瞬时切换，不参与连续插值")
 		return
-	form("当前帧的出段插值",{"模式 linear / step / bezier":"bezier","控制值 1":0,"控制值 2":1},func(v):
-		if v[0] not in ["linear","step","bezier"]: return
-		curve=v[0] if v[0]!="bezier" else [clampf(v[1].to_float(),0,1),clampf(v[2].to_float(),0,1)]
-		manual_key())
+	var batch=timeline.Tracks.gather(r,marks)
+	playing=false
+	dialog_open=true
+	var d=ConfirmationDialog.new()
+	d.title="出段曲线 · "+("新关键帧的默认插值" if batch.is_empty() else "%d 个关键帧"%batch.size())
+	d.ok_button_text="应用"
+	d.cancel_button_text="取消"
+	add_child(d)
+	var graph=preload("res://curve_editor.gd").new()
+	graph.name="CurveGraph"
+	graph.initialize(batch.front().key.curve if not batch.is_empty() else curve,font)
+	d.add_child(graph)
+	d.canceled.connect(close_dialog.bind(d))
+	d.confirmed.connect(func():
+		close_dialog(d)
+		curve=graph.curve
+		if batch.is_empty():
+			refresh("已设置新关键帧的默认插值")
+			return
+		remember()
+		for mark in batch:
+			mark.key.curve=curve
+			timeline.Tracks.insert(r,mark.lane,mark.key,mark.key.t)
+		seek(frame)
+		refresh("已更新 %d 处出段曲线"%batch.size()))
+	d.popup_centered(Vector2i(590,465))
 
 func copy_key():
 	timeline.copy_keys()

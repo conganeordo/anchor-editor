@@ -57,7 +57,7 @@ static func times(r,item):
 static func entry(r,item,t):
 	if item.prop=="pose":
 		if not r.keys.has(t): return null
-		return {"t":t,"value":r.keys[t].duplicate(true),"curve":"linear"}
+		return {"t":t,"value":r.keys[t].duplicate(true),"curve":r.keys[t].get("curve","linear")}
 	if item.prop=="event":
 		for k in r.clips[r.current].events:
 			if k.t==t: return {"t":t,"value":k.name,"curve":"step"}
@@ -81,6 +81,7 @@ static func erase(r,item,t):
 static func insert(r,item,k,t):
 	if item.prop=="pose":
 		r.keys[t]=k.value.duplicate(true)
+		r.keys[t].curve=k.curve
 	elif item.prop=="event":
 		erase(r,item,t)
 		r.clips[r.current].events.append({"t":t,"name":k.value})

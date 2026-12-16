@@ -129,8 +129,9 @@ func sample_base(t):
 			break
 	restore(keys[a])
 	if a!=b:
+		var u=Motion.ease_fraction(keys[a].get("curve","linear"),float(t-a)/(b-a))
 		for i in points.size():
-			points[i].p=points[i].p.lerp(keys[b].p[i],float(t-a)/(b-a))
+			points[i].p=points[i].p.lerp(keys[b].p[i],u)
 		solve(-1,Vector2.ZERO)
 
 func edges():
