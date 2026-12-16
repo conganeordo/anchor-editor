@@ -190,5 +190,13 @@ static func run(e):
 	skins.sample(10)
 	if skins.layers[4].variant!=0 or skins.skin_names().size()!=2: return false
 	print("PASS skin timeline")
+	var bake=preload("res://bake.gd")
+	var path=ProjectSettings.globalize_path("res://.local/demo.motion.json")
+	var file=bake.start(e.r,path)
+	if not file: return false
+	for i in e.r.duration:
+		if not bake.append(file,e.r,i): return false
+	if not bake.finish(file,path): return false
+	print("PASS stream motion export")
 	e.browse("import")
 	return true

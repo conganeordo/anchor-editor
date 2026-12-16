@@ -56,6 +56,7 @@ func _ready():
 	stage.active=4
 	refresh()
 	if FileAccess.file_exists("user://recovery.json"): refresh("有自动保存的工程，点右侧「恢复」可打开")
+	if "--compare" in OS.get_cmdline_user_args(): call_deferred("compare")
 	if "--test" in OS.get_cmdline_user_args(): call_deferred("test")
 	if "--capture" in OS.get_cmdline_user_args(): call_deferred("capture")
 
@@ -207,7 +208,7 @@ func _draw():
 	draw_circle(Vector2(30,27),12,MINT,false,3,true)
 	draw_circle(Vector2(30,27),4,MINT)
 	label_at(53,35,"ANCHOR",LIGHT,21)
-	label_at(154,34,"0.7",MUTED,13)
+	label_at(154,34,"0.8",MUTED,13)
 	btn(223,12,62,"空白",func(): reset_doc(Rig.new()))
 	btn(292,12,62,"示例",func(): reset_doc(Demo.make()))
 	btn(361,12,62,"打开",func(): browse("open"))
@@ -261,7 +262,7 @@ func _draw():
 	draw_line(Vector2(timeline_x(frame),bottom+51),Vector2(timeline_x(frame),bottom+115),Color("ff965c"),2)
 	rect(Rect2(0,h-33,w,33),DARK)
 	label_at(17,h-11,message,MINT,13,w-260)
-	label_at(w-211,h-11,"兼容模式   /   ANCHOR  0.7",MUTED,12)
+	label_at(w-211,h-11,"兼容模式   /   ANCHOR  0.8",MUTED,12)
 
 func timeline_x(t):
 	return 133+(size.x-176)*t/LAST
@@ -637,6 +638,9 @@ func export_frames(dir):
 		exporting=false
 		refresh("无法新建输出目录")
 		return
+	if output_format=="motion":
+		await bake_clip(folder.path_join("clip.motion.json"))
+		return
 	var vp=SubViewport.new()
 	vp.size=Vector2i(1024,1024)
 	vp.transparent_bg=true
@@ -961,7 +965,7 @@ func map_track(a,fn):
 		for k in tracks.get("p",[]): k.value=fn.call(k.value)
 
 func next_format():
-	var formats=["png","gif","webp","mp4"]
+	var formats=["png","gif","webp","mp4","motion"]
 	output_format=formats[(formats.find(output_format)+1)%formats.size()]
 	queue_redraw()
 
@@ -1171,3 +1175,44 @@ func apply_skin(title):
 			r.Motion.put(track,t,l.variant,"step")
 	channel="variant"
 	refresh("已应用套装 "+title)
+func bake_clip(path):
+	var bake=preload("res://bake.gd")
+	var f=bake.start(r,path)
+	if not f:
+		refresh("无法创建动作文件")
+		exporting=false
+		return
+	var before=r.pose()
+	var ok=true
+	for i in LAST:
+		if not bake.append(f,r,i):
+			ok=false
+			break
+		if i%8==0:
+			message="烘焙网格 %d / %d"%[i+1,LAST]
+			queue_redraw()
+			await get_tree().process_frame
+	if ok: ok=bake.finish(f,path)
+	else: f.close()
+	r.sample(frame)
+	r.restore(before)
+	exporting=false
+	refresh("已导出 "+path if ok else "烘焙失败，请检查磁盘空间")
+func compare():
+	var vp=SubViewport.new()
+	vp.size=Vector2i(1024,1024)
+	vp.transparent_bg=true
+	vp.render_target_update_mode=SubViewport.UPDATE_ALWAYS
+	add_child(vp)
+	var player=preload("res://motion_player.gd").new()
+	player.playing=false
+	player.position=Vector2(512,512)
+	player.scale=Vector2(2,2)
+	vp.add_child(player)
+	if not player.load_file("res://.local/demo.motion.json"):
+		get_tree().quit(1)
+		return
+	player.seek(24)
+	await RenderingServer.frame_post_draw
+	var err=vp.get_texture().get_image().save_png("res://.local/godot.png")
+	get_tree().quit(err)
