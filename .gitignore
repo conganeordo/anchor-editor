@@ -3,3 +3,5 @@
 build/
 *.anchor.json
 *.tmp
+__pycache__/
+target/

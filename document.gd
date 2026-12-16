@@ -73,6 +73,9 @@ static func decode(content):
 			l.assets[i]=r.asset(img)
 		if not r.Effects.valid(l.get('effects',[])): return null
 		if not r.MeshTools.valid(l) or not l.get('protect',false) is bool: return null
+		if not l.get("skins",{}) is Dictionary: return null
+		for v in l.get("skins",{}).values():
+			if not v is int or v<0 or v>=l.assets.size(): return null
 		r.layers.append(l)
 	var list=d.get("clips",[{"title":"主动画","length":48,"fps":24,"events":[],"frames":d.get("frames")}])
 	if not list is Array or list.is_empty(): return null

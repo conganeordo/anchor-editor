@@ -275,3 +275,9 @@ func geometry(l):
 			verts[i]=base[i].lerp(verts[i],l.weights[i])
 		if l.get("protect",false): MeshTools.protect(l,verts,base)
 	return verts
+func skin_names():
+	var names=[]
+	for l in layers:
+		for title in l.get("skins",{}):
+			if title not in names: names.append(title)
+	return names

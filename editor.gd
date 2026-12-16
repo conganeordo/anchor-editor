@@ -207,7 +207,7 @@ func _draw():
 	draw_circle(Vector2(30,27),12,MINT,false,3,true)
 	draw_circle(Vector2(30,27),4,MINT)
 	label_at(53,35,"ANCHOR",LIGHT,21)
-	label_at(154,34,"0.6",MUTED,13)
+	label_at(154,34,"0.7",MUTED,13)
 	btn(223,12,62,"空白",func(): reset_doc(Rig.new()))
 	btn(292,12,62,"示例",func(): reset_doc(Demo.make()))
 	btn(361,12,62,"打开",func(): browse("open"))
@@ -261,7 +261,7 @@ func _draw():
 	draw_line(Vector2(timeline_x(frame),bottom+51),Vector2(timeline_x(frame),bottom+115),Color("ff965c"),2)
 	rect(Rect2(0,h-33,w,33),DARK)
 	label_at(17,h-11,message,MINT,13,w-260)
-	label_at(w-211,h-11,"兼容模式   /   ANCHOR  0.6",MUTED,12)
+	label_at(w-211,h-11,"兼容模式   /   ANCHOR  0.7",MUTED,12)
 
 func timeline_x(t):
 	return 133+(size.x-176)*t/LAST
@@ -542,7 +542,12 @@ func _unhandled_key_input(e):
 func import_files(paths):
 	if exporting or dialog_open: return
 	var count=0
+	var notices=[]
 	for path in paths:
+		if path.get_extension().to_lower()=="psd":
+			var n=import_psd(path,notices)
+			count+=n
+			continue
 		if path.get_extension().to_lower() not in ["png","jpg","jpeg","webp"]: continue
 		var img=Image.load_from_file(path)
 		if img==null or img.is_empty(): continue
@@ -558,7 +563,8 @@ func import_files(paths):
 		select(r.layers.size()-1)
 		tool=0
 		refresh("已导入 %d 层，先拖动摆放，再按 A 放置锚点"%count)
-	else: refresh("没有可读取的 PNG、JPG 或 WebP 图片")
+	else: refresh("没有可读取的 PNG、JPG、WebP 或 PSD 图片")
+	if not notices.is_empty(): refresh(" · ".join(notices))
 
 func browse(kind):
 	playing=false
@@ -570,6 +576,7 @@ func browse(kind):
 	if kind in ["save","open"]:
 		d.filters=PackedStringArray(["*.json ; Anchor"])
 		if kind=="save": d.current_file="character.anchor.json"
+	elif kind=="import": d.filters=PackedStringArray(["*.png,*.jpg,*.jpeg,*.webp,*.psd ; Images and PSD"])
 	elif kind!="sequence": d.filters=PackedStringArray(["*.png,*.jpg,*.jpeg,*.webp ; Images"])
 	d.title={"save":"保存工程","open":"打开工程","import":"导入图层","variant":"添加贴图","sequence":"选择序列输出目录"}[kind]
 	d.canceled.connect(close_dialog.bind(d))
@@ -1110,3 +1117,57 @@ func effect_action(j,action):
 			if j>0: stack.insert(j-1,stack.pop_at(j))
 		"remove": stack.remove_at(j)
 	refresh()
+func import_psd(path,notices):
+	var python=ProjectSettings.globalize_path("res://.local/psd/Scripts/python.exe")
+	if not FileAccess.file_exists(python):
+		notices.append("请先运行 setup-psd.ps1 安装 PSD 依赖")
+		return 0
+	var output=[]
+	var code=OS.execute(python,[ProjectSettings.globalize_path("res://tools/psd_layers.py"),ProjectSettings.globalize_path(path)],output)
+	if code!=0 or output.is_empty():
+		notices.append("PSD 读取失败，请检查是否含有可用的像素层")
+		return 0
+	var data=JSON.parse_string(output[0])
+	if not data is Dictionary: return 0
+	var dims=Vector2(data.size[0],data.size[1])
+	var factor=minf(1.0,420.0/maxf(dims.x,dims.y))
+	var count=0
+	for item in data.layers:
+		var img=Image.new()
+		if img.load_png_from_buffer(Marshalls.base64_to_raw(item.png))!=OK: continue
+		if count==0: remember()
+		var pos=(Vector2(item.x,item.y)-dims/2)*factor-stage.pan/stage.zoom
+		var l=r.layer(item.title,img,pos,[],true)
+		l.size*=factor
+		l.group=item.group
+		l.visible=item.visible
+		l.opacity=item.opacity
+		count+=1
+	if not data.warnings.is_empty(): notices.append("PSD 有 %d 项特殊层或蒙版未还原，请检查外观"%data.warnings.size())
+	return count
+
+func skin_dialog():
+	form("将当前各层贴图保存为套装",{"套装名称":"套装 "+str(r.skin_names().size()+1)},func(v): save_skin(v[0].strip_edges()))
+
+func save_skin(title):
+	if title.is_empty(): return
+	remember()
+	for l in r.layers:
+		if not l.has("skins"): l.skins={}
+		l.skins[title]=l.variant
+	refresh("已保存套装 "+title)
+
+func apply_skin(title):
+	remember()
+	var t=int(round(frame))
+	for i in r.layers.size():
+		var l=r.layers[i]
+		if not l.get("skins",{}).has(title): continue
+		var old=l.variant
+		l.variant=l.skins[title]
+		if auto_key:
+			var track=r.Motion.track(l,r.current,"variant",true)
+			if t>0 and track.is_empty(): r.Motion.put(track,0,old,"step")
+			r.Motion.put(track,t,l.variant,"step")
+	channel="variant"
+	refresh("已应用套装 "+title)

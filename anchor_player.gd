@@ -19,6 +19,14 @@ func play_clip(title,fade_seconds=0.0):
 	playing=true
 	return true
 
+var skin=""
+
+func set_skin(title):
+	if not view.rig or (title!="" and title not in view.rig.skin_names()): return false
+	skin=title
+	seek(view.rig.cursor)
+	return true
+
 var view=preload("res://stage.gd").new()
 
 func _ready():
@@ -42,6 +50,9 @@ func seek(frame):
 		for j in view.rig.points.size():
 			view.rig.points[j].p=transition.p[j].lerp(view.rig.points[j].p,fade_time/fade_duration)
 		view.rig.solve(-1,Vector2.ZERO)
+	if skin!="":
+		for l in view.rig.layers:
+			if l.get("skins",{}).has(skin): l.variant=l.skins[skin]
 	view.refresh()
 
 func _process(delta):

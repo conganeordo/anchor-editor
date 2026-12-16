@@ -202,6 +202,18 @@ func build_inspector():
 			button(h,"平滑",e.smooth_weights)
 			button(h,"防翻转",e.layer_value.bind("protect",not l.get("protect",false),i),l.get("protect",false))
 			button(h,"镜像",e.mirror_toggle,e.mirror)
+		h=row()
+		button(h,"保存套装",e.skin_dialog)
+		var skins=e.r.skin_names()
+		if not skins.is_empty():
+			var skin=OptionButton.new()
+			h.add_child(skin)
+			skin.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			skin.fit_to_longest_item=false
+			skin.add_item("应用套装")
+			for title in skins: skin.add_item(title)
+			skin.item_selected.connect(func(k):
+				if k>0 and not e.exporting: e.apply_skin(skins[k-1]))
 		heading("效果堆栈")
 		h=row()
 		var options=OptionButton.new()

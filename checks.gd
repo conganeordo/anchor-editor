@@ -169,5 +169,26 @@ static func run(e):
 	e.add_effect("offset")
 	if not e.r.geometry(layer)[0].is_equal_approx(geo[0]+Vector2.RIGHT*layer.weights[0]): return false
 	print("PASS deterministic dynamics, stack order and registered plugin")
+	e.reset_doc(e.Rig.new())
+	if FileAccess.file_exists("res://.local/psd/Scripts/python.exe"):
+		e.import_files(["res://tools/layers.psd"])
+		if e.r.layers.size()!=2: return false
+		var top=e.r.layers[1]
+		if top.title!="鞋子" or top.group!="服饰" or top.origin!=Vector2(-75,20) or absf(top.opacity-0.502)>0.01: return false
+		print("PASS PSD group, Unicode, order, opacity, offset")
+	e.reset_doc(e.Demo.make())
+	e.save_skin("A")
+	e.r.layers[4].variant=1
+	e.save_skin("B")
+	e.seek(8)
+	e.apply_skin("B")
+	e.seek(10)
+	e.apply_skin("A")
+	var skins=e.Doc.decode(e.Doc.encode(e.r))
+	skins.sample(9)
+	if skins.layers[4].variant!=1: return false
+	skins.sample(10)
+	if skins.layers[4].variant!=0 or skins.skin_names().size()!=2: return false
+	print("PASS skin timeline")
 	e.browse("import")
 	return true
