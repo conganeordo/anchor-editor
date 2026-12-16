@@ -1,0 +1,171 @@
+extends RefCounted
+
+# Points are shared across layers. Each binding stores a pixel in the original texture.
+var points = []
+var layers = []
+var keys = {}
+var mode = 0
+var cursor=0.0
+var indices = PackedInt32Array()
+var uv = PackedVector2Array()
+const N = 22
+
+func _init():
+	for y in N+1:
+		for x in N+1:
+			uv.append(Vector2(x,y)/N)
+			if x<N and y<N:
+				var i = y*(N+1)+x
+				indices.append_array([i,i+1,i+N+1,i+1,i+N+2,i+N+1])
+
+func point(p, fixed=false):
+	points.append({"p":p,"fixed":fixed})
+	return points.size()-1
+
+func asset(img):
+	return {"tex":ImageTexture.create_from_image(img),"png":Marshalls.raw_to_base64(img.save_png_to_buffer())}
+
+func layer(title,img,origin,ids=[],soft=false):
+	var l={"title":title,"assets":[asset(img)],"variant":0,"origin":origin,"size":Vector2(img.get_size()),"ids":ids.duplicate(),"local":[],"soft":soft,"visible":true}
+	for i in ids:
+		l.local.append(points[i].p-origin)
+	layers.append(l)
+	return l
+
+func pose():
+	var p=[]
+	var v=[]
+	for a in points: p.append(a.p)
+	for l in layers: v.append(l.variant)
+	return {"p":p,"v":v}
+
+func restore(s):
+	for i in points.size(): points[i].p=s.p[i]
+	for i in layers.size(): layers[i].variant=s.v[i]
+
+func sample(t):
+	cursor=t
+	if keys.is_empty(): return
+	var frames=keys.keys()
+	frames.sort()
+	var a=frames.front()
+	var b=frames.back()
+	for f in frames:
+		if f<=t: a=f
+		if f>=t:
+			b=f
+			break
+	restore(keys[a])
+	if a!=b:
+		for i in points.size():
+			points[i].p=points[i].p.lerp(keys[b].p[i],float(t-a)/(b-a))
+		solve(-1,Vector2.ZERO)
+
+func edges():
+	var result=[]
+	for l in layers:
+		for j in l.ids.size():
+			for k in range(j+1,l.ids.size()):
+				if l.soft and k!=j+1: continue
+				result.append([l.ids[j],l.ids[k],l.local[j].distance_to(l.local[k])])
+	return result
+
+# Project pair distances. In follow mode, fixed points resist motion until
+# the target cannot be reached, then the whole connected island translates.
+func solve(id,target):
+	if id>=0 and points[id].fixed: return
+	var pairs=edges()
+	if id<0:
+		if mode!=2: project(pairs,32)
+		return
+	# A perfectly straight chain needs a small, deterministic bend direction.
+	for e in pairs:
+		if id!=e[0] and id!=e[1]: continue
+		var mid=e[0] if id==e[1] else e[1]
+		if points[mid].fixed: continue
+		for f in pairs:
+			if mid!=f[0] and mid!=f[1]: continue
+			var root=f[0] if mid==f[1] else f[1]
+			if root==id: continue
+			var a=points[root].p
+			var axis=target-a
+			if axis.length()>=e[2]+f[2] or axis.length()<0.001: continue
+			if absf(axis.normalized().cross(points[mid].p-a))<0.01:
+				points[mid].p+=axis.normalized().orthogonal()*minf(2.0,f[2]*0.1)
+	points[id].p=target
+	project(pairs,32,id)
+	if mode==2: return
+	project(pairs,32)
+	if mode==1 and target.distance_to(points[id].p)>1.5:
+		var connected={id:true}
+		for j in points.size():
+			var count=connected.size()
+			for e in pairs:
+				if connected.has(e[0]) or connected.has(e[1]):
+					connected[e[0]]=true
+					connected[e[1]]=true
+			if connected.size()==count: break
+		var offset=target-points[id].p
+		for i in connected: points[i].p+=offset
+
+func project(pairs,iterations,held=-1):
+	for step in iterations:
+		var error=0.0
+		for e in pairs:
+			var a=points[e[0]]
+			var b=points[e[1]]
+			var move_a=not a.fixed and held!=e[0]
+			var move_b=not b.fixed and held!=e[1]
+			if not move_a and not move_b: continue
+			var d=b.p-a.p
+			var diff=d.length()-e[2]
+			error=maxf(error,absf(diff))
+			var dir=d.normalized() if d.length()>0.0001 else Vector2.DOWN
+			var corr=dir*diff*(0.5 if move_a and move_b else 1.0)
+			if move_a: a.p+=corr
+			if move_b: b.p-=corr
+		if error<0.001: break
+
+# Weighted least-squares rotation, with a local centroid for flexible layers.
+func warp(l,x):
+	if l.ids.is_empty(): return l.origin+l.size*0.5+(x-l.size*0.5).rotated(l.get("angle",0.0))
+	if l.ids.size()==1: return points[l.ids[0]].p+(x-l.local[0]).rotated(l.get("angle",0.0))
+	var src=Vector2.ZERO
+	var dst=Vector2.ZERO
+	var sum=0.0
+	var w=[]
+	for j in l.ids.size():
+		var weight=1.0/maxf(0.00001,x.distance_squared_to(l.local[j])) if l.soft else 1.0
+		w.append(weight)
+		src+=l.local[j]*weight
+		dst+=points[l.ids[j]].p*weight
+		sum+=weight
+	src/=sum
+	dst/=sum
+	var cs=Vector2.ZERO
+	var norm=0.0
+	for j in l.ids.size():
+		var a=l.local[j]-src
+		var b=points[l.ids[j]].p-dst
+		cs+=Vector2(a.dot(b),a.cross(b))*w[j]
+		norm+=a.length_squared()*w[j]
+	var scale_factor=cs.length()/norm if mode==2 and norm>0.000001 else 1.0
+	return dst+(x-src).rotated(cs.angle())*scale_factor
+
+func geometry(l):
+	var verts=PackedVector2Array()
+	if (l.soft and l.ids.size()>1) or l.get("wind",false):
+		for t in uv: verts.append(warp(l,t*l.size))
+	else:
+		var base=warp(l,Vector2.ZERO)
+		var dx=warp(l,Vector2(l.size.x,0))-base
+		var dy=warp(l,Vector2(0,l.size.y))-base
+		for t in uv: verts.append(base+dx*t.x+dy*t.y)
+	if l.get("wind",false):
+		for j in verts.size():
+			var pixel=uv[j]*l.size
+			var dist=pixel.y if l.local.is_empty() else INF
+			for pin in l.local: dist=minf(dist,pin.distance_to(pixel))
+			var phase=TAU*cursor/48.0-uv[j].y*3+uv[j].x*2
+			verts[j]+=Vector2(0.7,1.0)*minf(14,dist*0.18)*sin(phase)
+	return verts

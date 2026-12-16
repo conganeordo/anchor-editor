@@ -1,0 +1,646 @@
+extends Control
+
+const Demo=preload("res://demo.gd")
+const Rig=preload("res://rig.gd")
+const Doc=preload("res://document.gd")
+const Stage=preload("res://stage.gd")
+const BG=Color("191e28")
+const BOX=Color("282f3d")
+const LIGHT=Color("e9eef7")
+const MUTED=Color("9ba9bd")
+const MINT=Color("68edc5")
+const DARK=Color("10151d")
+const LEFT=219
+const RIGHT=245
+const LAST=48
+var r=Demo.make()
+var stage=Stage.new()
+var font=SystemFont.new()
+var actions=[]
+var tool=0
+var dragging=""
+var last_pos=Vector2.ZERO
+var frame=0.0
+var playing=false
+var history=[]
+var future=[]
+var message="拖动绿色锚点摆姿势，右键切换固定"
+var scroll=0
+var dirty=false
+var dialog_open=false
+var auto_key=true
+var exporting=false
+
+func _ready():
+	font.font_names=["Microsoft YaHei UI","Microsoft YaHei","Noto Sans CJK SC","Segoe UI"]
+	stage.rig=r
+	stage.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	stage.clip_contents=true
+	add_child(stage)
+	resized.connect(layout)
+	get_window().files_dropped.connect(import_files)
+	get_tree().auto_accept_quit=false
+	layout()
+	select(3)
+	stage.active=4
+	refresh()
+	if "--test" in OS.get_cmdline_user_args(): call_deferred("test")
+	if "--capture" in OS.get_cmdline_user_args(): call_deferred("capture")
+
+func capture():
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("res://.local/preview.png")
+	await export_frames(ProjectSettings.globalize_path("res://.local"))
+	print(message)
+	get_tree().quit()
+
+func layout():
+	stage.position=Vector2(LEFT+1,105)
+	stage.size=Vector2(size.x-LEFT-RIGHT-2,size.y-268)
+	stage.zoom=clampf(stage.size.y/506,0.3,3)
+	stage.pan=Vector2.ZERO
+	stage.queue_redraw()
+	queue_redraw()
+
+func select(i):
+	stage.selected=i
+	stage.active=-1
+	stage.queue_redraw()
+	queue_redraw()
+
+func refresh(msg=""):
+	r.cursor=frame
+	if msg!="": message=msg
+	stage.rig=r
+	stage.refresh()
+	queue_redraw()
+
+func snapshot():
+	return [r.points.duplicate(true),r.layers.duplicate(true),r.keys.duplicate(true),r.mode,frame,stage.selected,stage.active]
+
+func remember():
+	playing=false
+	dirty=true
+	history.append(snapshot())
+	if history.size()>60: history.pop_front()
+	future.clear()
+
+func back(src,dst):
+	if src.is_empty(): return
+	playing=false
+	dst.append(snapshot())
+	var s=src.pop_back()
+	r.points=s[0]
+	r.layers=s[1]
+	r.keys=s[2]
+	r.mode=s[3]
+	frame=s[4]
+	select(s[5])
+	stage.active=s[6]
+	refresh("已恢复编辑状态")
+
+func reset_doc(next):
+	remember()
+	r=next
+	scroll=0
+	frame=next.cursor
+	tool=0
+	select(r.layers.size()-1)
+	layout()
+	refresh("选择图层，按 A 在图上添加锚点")
+
+func fit_keys():
+	for s in r.keys.values():
+		while s.p.size()<r.points.size(): s.p.append(r.points[s.p.size()].p)
+		while s.v.size()<r.layers.size(): s.v.append(0)
+
+func record():
+	frame=round(frame)
+	r.keys[int(frame)]=r.pose()
+	refresh("已记录第 %d 帧"%frame)
+
+func seek(t):
+	frame=clampf(t,0,LAST)
+	r.sample(frame)
+	refresh()
+
+func toggle_play():
+	if r.keys.is_empty() and not r.layers.any(func(l): return l.get("wind",false)):
+		refresh("按 K 记录姿势，移动时间轴后再记录下一帧")
+		return
+	playing=not playing
+	if playing and frame>=LAST: seek(0)
+	if not playing: seek(round(frame))
+	queue_redraw()
+
+func _process(dt):
+	if playing: seek(fposmod(frame+24*dt,LAST))
+
+func rect(box,color,radius=0):
+	if not radius:
+		draw_rect(box,color)
+		return
+	var style=StyleBoxFlat.new()
+	style.bg_color=color
+	style.set_corner_radius_all(radius)
+	draw_style_box(style,box)
+
+func label_at(x,y,title,c=LIGHT,fs=14,width=-1):
+	draw_string(font,Vector2(x,y),title,HORIZONTAL_ALIGNMENT_LEFT,width,fs,c)
+
+func btn(x,y,w,title,fn,on=false,h=32,flat=false):
+	var box=Rect2(x,y,w,h)
+	if on or not flat: rect(box,MINT if on else BOX,6)
+	draw_string(font,Vector2(x,y+h*0.5+5),title,HORIZONTAL_ALIGNMENT_CENTER,w,14,DARK if on else LIGHT)
+	actions.append([box,fn])
+
+func _draw():
+	actions.clear()
+	var w=size.x
+	var h=size.y
+	var x=w-RIGHT
+	var bottom=h-162
+	rect(Rect2(0,0,w,h),BG)
+	rect(Rect2(0,0,w,56),DARK)
+	draw_circle(Vector2(30,27),12,MINT,false,3,true)
+	draw_circle(Vector2(30,27),4,MINT)
+	label_at(53,35,"ANCHOR",LIGHT,21)
+	label_at(154,34,"0.1",MUTED,13)
+	btn(223,12,62,"空白",func(): reset_doc(Rig.new()))
+	btn(292,12,62,"示例",func(): reset_doc(Demo.make()))
+	btn(361,12,62,"打开",func(): browse("open"))
+	btn(430,12,75,"保存 *" if dirty else "保存",func(): browse("save"))
+	btn(522,12,64,"撤销",func(): back(history,future))
+	btn(593,12,64,"重做",func(): back(future,history))
+	btn(w-266,12,129,"导出 PNG 序列",func(): browse("sequence"))
+	btn(w-127,12,111,"＋ 导入图片",func(): browse("import"),true)
+	label_at(17,89,"图层   %02d"%r.layers.size(),LIGHT,16)
+	btn(125,65,41,"↑",move_layer.bind(1))
+	btn(171,65,36,"↓",move_layer.bind(-1))
+	var rows=maxi(1,int((bottom-150)/36))
+	scroll=clampi(scroll,0,maxi(0,r.layers.size()-rows))
+	for j in mini(rows,r.layers.size()):
+		var i=r.layers.size()-1-j-scroll
+		var y=106+j*36
+		var l=r.layers[i]
+		if stage.selected==i: rect(Rect2(8,y,203,34),Color("26433f"),6)
+		btn(9,y,31,"●" if l.visible else "○",visibility.bind(i),false,32,true)
+		label_at(46,y+22,l.title,MINT if stage.selected==i else LIGHT,14,130)
+		label_at(185,y+22,str(l.ids.size()),MUTED,12)
+		actions.append([Rect2(42,y,165,34),select.bind(i)])
+	btn(11,bottom-42,94,"删除图层",remove_layer)
+	btn(111,bottom-42,96,"＋ 图片",func(): browse("import"))
+	rect(Rect2(LEFT,56,1,bottom-56),DARK)
+	for i in 3:
+		btn(LEFT+15+i*99,65,92,["V  拖动","A  加锚点","F  固定"][i],set_tool.bind(i),tool==i)
+	btn(LEFT+320,65,62,"网格",toggle_mesh,stage.mesh)
+	btn(LEFT+389,65,62,"锚点",toggle_pins,stage.pins)
+	btn(x-97,65,84,"%d%% 适配"%round(stage.zoom*100),layout)
+	rect(Rect2(x,56,1,bottom-56),DARK)
+	x+=16
+	label_at(x,89,"属性",LIGHT,16)
+	if stage.selected>=0:
+		var l=r.layers[stage.selected]
+		label_at(x,124,l.title,MINT,16,120)
+		btn(x,140,102,"刚性",set_soft.bind(false),not l.soft)
+		btn(x+109,140,102,"柔性变形",set_soft.bind(true),l.soft)
+		btn(x,182,102,"贴图 %d / %d"%[l.variant+1,l.assets.size()],cycle)
+		btn(x+109,182,102,"＋ 添加贴图",func(): browse("variant"))
+		if l.ids.is_empty():
+			btn(x,219,49,"−",adjust.bind(0.9,0))
+			btn(x+54,219,49,"＋",adjust.bind(1.0/0.9,0))
+			btn(x+108,219,49,"−5°",adjust.bind(1,-5))
+			btn(x+162,219,49,"+5°",adjust.bind(1,5))
+		else:
+			label_at(x,239,"绑定锚点   %d"%l.ids.size(),MUTED)
+		btn(x+125,104,86,"风力飘动",toggle_wind,l.get("wind",false),28)
+	else: label_at(x,128,"拖入 PNG 或 JPG 开始",MUTED)
+	rect(Rect2(x,255,211,1),BOX)
+	label_at(x,286,"锚点  %02d"%(stage.active+1) if stage.active>=0 else "尚未选择锚点",LIGHT,15)
+	if stage.active>=0:
+		var a=r.points[stage.active]
+		label_at(x,314,"X  %.1f      Y  %.1f"%[a.p.x,a.p.y],MUTED)
+		btn(x,329,102,"已固定" if a.fixed else "固定位置",fix.bind(stage.active),a.fixed)
+		btn(x+109,329,102,"删除锚点",remove_point)
+	label_at(x,399,"超出可达范围",LIGHT,15)
+	for i in 3:
+		btn(x+i*72,414,66,["限制","联动","拉伸"][i],set_mode.bind(i),r.mode==i)
+	label_at(x,472,["保持长度，尽量靠近目标","超出时带动相连的固定点","允许图层随目标伸展"][r.mode],MUTED,13)
+	if bottom>570:
+		label_at(x,520,"A  点击已有点可跨层绑定",MUTED,13)
+		label_at(x,546,"滚轮缩放  ·  中键平移",MUTED,13)
+		label_at(x,572,"右键固定  ·  K 记录姿势",MUTED,13)
+	rect(Rect2(0,bottom,w,2),DARK)
+	btn(14,bottom+11,80,"暂停" if playing else "播放",toggle_play,true)
+	btn(101,bottom+11,50,"归零",seek.bind(0))
+	label_at(169,bottom+34,"%02d / 48    24 fps"%frame,LIGHT,15)
+	btn(316,bottom+11,109,"K  记录姿势",manual_key)
+	btn(432,bottom+11,92,"删除帧",delete_key)
+	btn(531,bottom+11,92,"自动记录",toggle_auto,auto_key)
+	label_at(w-159,bottom+33,"SPACE  播放 / 暂停",MUTED,13)
+	label_at(20,bottom+98,"全身姿势",LIGHT)
+	rect(Rect2(116,bottom+77,w-141,32),DARK,5)
+	for i in LAST+1:
+		var px=timeline_x(i)
+		if i%4==0: label_at(px-5,bottom+70,str(i),MUTED,12)
+		draw_line(Vector2(px,bottom+80),Vector2(px,bottom+106),BOX)
+	for k in r.keys:
+		var p=Vector2(timeline_x(k),bottom+93)
+		draw_colored_polygon([p+Vector2(0,-7),p+Vector2(7,0),p+Vector2(0,7),p+Vector2(-7,0)],MINT)
+	draw_line(Vector2(timeline_x(frame),bottom+51),Vector2(timeline_x(frame),bottom+115),Color("ff965c"),2)
+	rect(Rect2(0,h-33,w,33),DARK)
+	label_at(17,h-11,message,MINT,13,w-260)
+	label_at(w-211,h-11,"兼容模式   /   ANCHOR  0.1",MUTED,12)
+
+func timeline_x(t):
+	return 133+(size.x-176)*t/LAST
+
+func set_tool(i):
+	tool=i
+	stage.pins=true
+	refresh(["拖动锚点摆姿势，拖动未绑定图片可移动图层","选中图层后点击图片加点，点击已有点可共享锚点","点击锚点切换固定状态"][tool])
+
+func toggle_auto():
+	auto_key=not auto_key
+	queue_redraw()
+
+func toggle_mesh():
+	stage.mesh=not stage.mesh
+	stage.queue_redraw()
+	queue_redraw()
+
+func toggle_wind():
+	remember()
+	var l=r.layers[stage.selected]
+	l.wind=not l.get("wind",false)
+	refresh("风力随时间轴循环，越靠近锚点飘动越小")
+
+func toggle_pins():
+	stage.pins=not stage.pins
+	stage.queue_redraw()
+	queue_redraw()
+
+func manual_key():
+	remember()
+	record()
+
+func delete_key():
+	remember()
+	r.keys.erase(int(round(frame)))
+	seek(round(frame))
+
+func move_layer(dir):
+	var i=stage.selected
+	var j=i+dir
+	if i<0 or j<0 or j>=r.layers.size(): return
+	remember()
+	r.layers.insert(j,r.layers.pop_at(i))
+	for s in r.keys.values(): s.v.insert(j,s.v.pop_at(i))
+	select(j)
+	refresh()
+
+func remove_layer():
+	var i=stage.selected
+	if i<0: return
+	remember()
+	r.layers.remove_at(i)
+	for s in r.keys.values(): s.v.remove_at(i)
+	for k in range(r.points.size()-1,-1,-1):
+		if not r.layers.any(func(l): return k in l.ids): drop_point(k)
+	select(mini(i,r.layers.size()-1))
+	refresh()
+
+func drop_point(k):
+	var old=r.points[k].p
+	r.points.remove_at(k)
+	for s in r.keys.values(): s.p.remove_at(k)
+	for l in r.layers:
+		var j=l.ids.find(k)
+		if j>=0:
+			if l.ids.size()==1: l.origin=old-l.local[j]
+			l.ids.remove_at(j)
+			l.local.remove_at(j)
+		for i in l.ids.size():
+			if l.ids[i]>k: l.ids[i]-=1
+
+func remove_point():
+	remember()
+	drop_point(stage.active)
+	stage.active=-1
+	refresh()
+
+func visibility(i):
+	remember()
+	r.layers[i].visible=not r.layers[i].visible
+	refresh()
+
+func set_soft(val):
+	remember()
+	r.layers[stage.selected].soft=val
+	refresh()
+
+func adjust(factor,deg):
+	remember()
+	var l=r.layers[stage.selected]
+	var c=l.origin+l.size*0.5
+	l.size*=factor
+	l.origin=c-l.size*0.5
+	l.angle=l.get("angle",0.0)+deg_to_rad(deg)
+	refresh("已调整未绑定图层，按 A 添加锚点")
+
+func set_mode(i):
+	remember()
+	r.mode=i
+	refresh()
+
+func cycle():
+	var l=r.layers[stage.selected]
+	if l.assets.size()<2:
+		refresh("先添加第二张贴图，示例鞋子可直接换色")
+		return
+	remember()
+	l.variant=(l.variant+1)%l.assets.size()
+	if auto_key: record()
+	refresh()
+
+func fix(i):
+	remember()
+	stage.active=i
+	r.points[i].fixed=not r.points[i].fixed
+	refresh("橙色代表固定点，联动模式超出范围时会整体移动")
+
+func add_pin(p,id):
+	var i=stage.selected
+	if i<0: return
+	var l=r.layers[i]
+	if id in l.ids:
+		stage.active=id
+		refresh("该点已绑定在当前图层")
+		return
+	if id>=0: p=r.points[id].p
+	var local=stage.local_at(i,p)
+	if local==null:
+		refresh("请点击所选图片范围内的位置或重叠锚点")
+		return
+	remember()
+	if id<0: id=r.point(p)
+	l.ids.append(id)
+	l.local.append(local)
+	stage.active=id
+	fit_keys()
+	refresh("已绑定锚点 %02d，可选择另一图层并点击此点共享"%(id+1))
+
+func _gui_input(e):
+	if dialog_open or exporting: return
+	var m=e.position
+	var p=stage.world(m-stage.position)
+	if e is InputEventMouseMotion:
+		match dragging:
+			"pan":
+				stage.pan+=e.relative
+				stage.queue_redraw()
+			"pin":
+				r.solve(stage.active,p+grab_offset)
+				if auto_key: record()
+				else: refresh()
+			"image":
+				r.layers[stage.selected].origin+=p-last_pos
+				refresh()
+			"seek": scrub(m.x)
+		last_pos=p
+		return
+	if not e is InputEventMouseButton: return
+	if not e.pressed:
+		dragging=""
+		return
+	if e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+		var dir=1 if e.button_index==MOUSE_BUTTON_WHEEL_UP else -1
+		if stage.get_rect().has_point(m):
+			stage.zoom=clampf(stage.zoom*pow(1.15,dir),0.08,8)
+			stage.pan=m-stage.position-stage.size*0.5-p*stage.zoom
+			stage.queue_redraw()
+		elif m.x<LEFT: scroll-=dir
+		queue_redraw()
+		return
+	if e.button_index==MOUSE_BUTTON_LEFT:
+		for a in actions:
+			if a[0].has_point(m):
+				a[1].call()
+				return
+		if m.y>size.y-110 and m.y<size.y-45 and m.x>115:
+			dragging="seek"
+			scrub(m.x)
+			return
+	if not stage.get_rect().has_point(m): return
+	last_pos=p
+	grab_offset=Vector2.ZERO
+	if e.button_index==MOUSE_BUTTON_MIDDLE:
+		dragging="pan"
+		return
+	var id=stage.nearest(p) if stage.pins else -1
+	if e.button_index==MOUSE_BUTTON_RIGHT or tool==2:
+		if id>=0: fix(id)
+		return
+	if e.button_index!=MOUSE_BUTTON_LEFT: return
+	playing=false
+	frame=round(frame)
+	if tool==1:
+		add_pin(p,id)
+	elif id>=0:
+		stage.active=id
+		if not r.points[id].fixed:
+			remember()
+			dragging="pin"
+		refresh("右键解除固定" if r.points[id].fixed else "拖动锚点，按 K 记录姿势")
+	else:
+		for i in range(r.layers.size()-1,-1,-1):
+			var l=r.layers[i]
+			if not l.visible: continue
+			var local=stage.local_at(i,p)
+			if local==null: continue
+			var img=l.assets[l.variant].tex.get_image()
+			if img!=null and not img.is_empty():
+				var pixel=Vector2i(local/l.size*Vector2(img.get_size()))
+				if img.get_pixelv(pixel.clamp(Vector2i.ZERO,img.get_size()-Vector2i.ONE)).a<0.05: continue
+			select(i)
+			if l.ids.is_empty():
+				remember()
+				dragging="image"
+			else:
+				var closest=l.ids[0]
+				for k in l.ids:
+					if p.distance_to(r.points[k].p)<p.distance_to(r.points[closest].p): closest=k
+				if not r.points[closest].fixed:
+					stage.active=closest
+					remember()
+					dragging="pin"
+					grab_offset=r.points[closest].p-p
+			return
+
+var grab_offset=Vector2.ZERO
+func scrub(x):
+	playing=false
+	seek(round((x-133)*LAST/(size.x-176)))
+
+func _unhandled_key_input(e):
+	if dialog_open or exporting or dragging!="" or not e.pressed or e.echo: return
+	if e.ctrl_pressed:
+		match e.keycode:
+			KEY_Z: back(history,future)
+			KEY_Y: back(future,history)
+			KEY_S: browse("save")
+			KEY_O: browse("open")
+		return
+	match e.keycode:
+		KEY_SPACE: toggle_play()
+		KEY_K: manual_key()
+		KEY_A: set_tool(1)
+		KEY_V: set_tool(0)
+		KEY_F: set_tool(2)
+		KEY_M: toggle_mesh()
+		KEY_LEFT: seek(round(frame)-1)
+		KEY_RIGHT: seek(round(frame)+1)
+		KEY_DELETE:
+			if stage.active>=0: remove_point()
+
+func import_files(paths):
+	if exporting or dialog_open: return
+	var count=0
+	for path in paths:
+		if path.get_extension().to_lower() not in ["png","jpg","jpeg","webp"]: continue
+		var img=Image.load_from_file(path)
+		if img==null or img.is_empty(): continue
+		if count==0: remember()
+		var dims=Vector2(img.get_size())
+		dims*=minf(1,400/maxf(dims.x,dims.y))
+		var l=r.layer(path.get_file().get_basename(),img,-dims*0.5-stage.pan/stage.zoom,[],true)
+		l.size=dims
+		count+=1
+	if count:
+		fit_keys()
+		scroll=0
+		select(r.layers.size()-1)
+		tool=0
+		refresh("已导入 %d 层，先拖动摆放，再按 A 放置锚点"%count)
+	else: refresh("没有可读取的 PNG、JPG 或 WebP 图片")
+
+func browse(kind):
+	playing=false
+	dialog_open=true
+	var d=FileDialog.new()
+	add_child(d)
+	d.access=FileDialog.ACCESS_FILESYSTEM
+	d.file_mode={"save":FileDialog.FILE_MODE_SAVE_FILE,"open":FileDialog.FILE_MODE_OPEN_FILE,"import":FileDialog.FILE_MODE_OPEN_FILES,"variant":FileDialog.FILE_MODE_OPEN_FILE,"sequence":FileDialog.FILE_MODE_OPEN_DIR}[kind]
+	if kind in ["save","open"]:
+		d.filters=PackedStringArray(["*.json ; Anchor"])
+		if kind=="save": d.current_file="character.anchor.json"
+	elif kind!="sequence": d.filters=PackedStringArray(["*.png,*.jpg,*.jpeg,*.webp ; Images"])
+	d.title={"save":"保存工程","open":"打开工程","import":"导入图层","variant":"添加贴图","sequence":"选择序列输出目录"}[kind]
+	d.canceled.connect(close_dialog.bind(d))
+	d.files_selected.connect(func(paths):
+		close_dialog(d)
+		import_files(paths))
+	if kind not in ["import","sequence"]:
+		d.file_selected.connect(func(path):
+			close_dialog(d)
+			file_action(kind,path))
+	d.dir_selected.connect(func(path):
+		close_dialog(d)
+		export_frames(path))
+	d.popup_centered_ratio(0.7)
+
+func close_dialog(d):
+	d.queue_free()
+	dialog_open=false
+
+func file_action(kind,path):
+	if kind=="save":
+		if not path.ends_with(".json"): path+=".anchor.json"
+		var f=FileAccess.open(path+".tmp",FileAccess.WRITE)
+		if not f:
+			refresh("无法写入文件")
+			return
+		r.cursor=frame
+		f.store_string(Doc.encode(r))
+		f.flush()
+		var err=f.get_error()
+		f.close()
+		if err!=OK or DirAccess.rename_absolute(path+".tmp",path)!=OK:
+			refresh("保存失败，请检查目录权限和磁盘空间")
+			return
+		dirty=false
+		refresh("已保存 "+path)
+	elif kind=="open":
+		var next=Doc.decode(FileAccess.get_file_as_string(path))
+		if next==null:
+			refresh("无法读取此工程，当前内容已保留")
+			return
+		reset_doc(next)
+		dirty=false
+	elif kind=="variant" and stage.selected>=0:
+		var img=Image.load_from_file(path)
+		if img==null or img.is_empty(): return
+		remember()
+		var l=r.layers[stage.selected]
+		l.assets.append(r.asset(img))
+		l.variant=l.assets.size()-1
+		if auto_key: record()
+		refresh("已添加贴图，按原图尺寸对齐")
+
+func export_frames(dir):
+	exporting=true
+	var folder=dir.path_join("Anchor_"+str(int(Time.get_unix_time_from_system())))
+	if DirAccess.make_dir_absolute(folder)!=OK:
+		exporting=false
+		refresh("无法新建输出目录")
+		return
+	var vp=SubViewport.new()
+	vp.size=Vector2i(1024,1024)
+	vp.transparent_bg=true
+	vp.render_target_update_mode=SubViewport.UPDATE_ALWAYS
+	add_child(vp)
+	var output=Stage.new()
+	vp.add_child(output)
+	output.size=Vector2(1024,1024)
+	output.zoom=stage.zoom*1024/stage.size.y
+	output.pan=stage.pan*1024/stage.size.y
+	output.clean=true
+	output.rig=r
+	var before=r.pose()
+	var ok=true
+	for i in LAST:
+		r.sample(i)
+		message="正在导出 %d / 48"%(i+1)
+		queue_redraw()
+		output.refresh()
+		await RenderingServer.frame_post_draw
+		var img=vp.get_texture().get_image()
+		if img==null or img.save_png(folder.path_join("%04d.png"%i))!=OK:
+			ok=false
+			break
+	vp.queue_free()
+	r.restore(before)
+	r.cursor=frame
+	exporting=false
+	refresh("已导出 48 帧到 "+folder if ok else "导出失败，请检查目录")
+
+func _notification(what):
+	if what==NOTIFICATION_WM_CLOSE_REQUEST:
+		if exporting: return
+		if not dirty:
+			get_tree().quit()
+			return
+		var confirm=ConfirmationDialog.new()
+		confirm.dialog_text="工程尚未保存。放弃更改并退出？"
+		confirm.ok_button_text="放弃并退出"
+		confirm.cancel_button_text="返回编辑"
+		add_child(confirm)
+		confirm.confirmed.connect(get_tree().quit)
+		confirm.canceled.connect(confirm.queue_free)
+		confirm.popup_centered()
+
+func test():
+	await get_tree().process_frame
+	var result=preload("res://checks.gd").run(self)
+	print("ANCHOR TEST ",result)
+	get_tree().quit(0 if result else 1)

@@ -1,0 +1,92 @@
+extends Control
+
+var rig
+var zoom=1.0
+var pan=Vector2.ZERO
+var active=-1
+var selected=-1
+var mesh=false
+var pins=true
+var geo=[]
+var clean=false
+
+func center():
+	return size*0.5+pan
+
+func world(p):
+	return (p-center())/zoom
+
+func refresh():
+	geo.clear()
+	for l in rig.layers: geo.append(rig.geometry(l))
+	queue_redraw()
+
+func nearest(p):
+	var best=-1
+	var dist=15/zoom
+	for i in rig.points.size():
+		var d=p.distance_to(rig.points[i].p)
+		if d<dist:
+			best=i
+			dist=d
+	return best
+
+func local_at(index,p):
+	var v=geo[index]
+	var ids=rig.indices
+	for j in range(0,ids.size(),3):
+		var a=ids[j]
+		var b=ids[j+1]
+		var c=ids[j+2]
+		var u=v[b]-v[a]
+		var w=v[c]-v[a]
+		var det=u.cross(w)
+		if absf(det)<0.000001: continue
+		var x=(p-v[a]).cross(w)/det
+		var y=u.cross(p-v[a])/det
+		if x>=-0.00001 and y>=-0.00001 and x+y<=1.00001:
+			return (rig.uv[a]*(1-x-y)+rig.uv[b]*x+rig.uv[c]*y)*rig.layers[index].size
+	return null
+
+func _draw():
+	if not rig: return
+	var mint=Color("68edc5")
+	if not clean:
+		draw_rect(Rect2(Vector2.ZERO,size),Color("12161e"))
+		var step=32*zoom
+		while step<16: step*=2
+		var x=fposmod(center().x,step)
+		while x<size.x:
+			var y=fposmod(center().y,step)
+			while y<size.y:
+				draw_circle(Vector2(x,y),1,Color("303844"))
+				y+=step
+			x+=step
+		draw_line(Vector2(0,center().y+203*zoom),Vector2(size.x,center().y+203*zoom),Color("35404e"))
+	draw_set_transform(center(),0,Vector2.ONE*zoom)
+	for i in rig.layers.size():
+		var l=rig.layers[i]
+		if not l.visible: continue
+		var texture=l.assets[l.variant].tex
+		RenderingServer.canvas_item_add_triangle_array(get_canvas_item(),rig.indices,geo[i],PackedColorArray([Color.WHITE]),rig.uv,PackedInt32Array(),PackedFloat32Array(),texture.get_rid())
+	if clean: return
+	if mesh and selected>=0:
+		var v=geo[selected]
+		for j in range(0,rig.indices.size(),3):
+			var a=v[rig.indices[j]]
+			var b=v[rig.indices[j+1]]
+			var c=v[rig.indices[j+2]]
+			draw_polyline([a,b,c],Color(0.2,0.96,0.83,0.55),0.8/zoom)
+	if not pins: return
+	if selected>=0:
+		var line=PackedVector2Array()
+		for id in rig.layers[selected].ids: line.append(rig.points[id].p)
+		if line.size()>1: draw_polyline(line,Color(0.1,0.85,0.75,0.8),2/zoom,true)
+	for i in rig.points.size():
+		var a=rig.points[i]
+		var color=Color("ffbf69") if a.fixed else mint
+		if i==active: draw_arc(a.p,13/zoom,0,TAU,36,color,1.6/zoom,true)
+		draw_circle(a.p,8/zoom,Color("132136"),true,-1,true)
+		draw_circle(a.p,5.4/zoom,color,true,-1,true)
+		if a.fixed: draw_rect(Rect2(a.p-Vector2.ONE*2.6/zoom,Vector2.ONE*5.2/zoom),Color("132136"))
+		else: draw_circle(a.p,2.6/zoom,Color("132136"))
