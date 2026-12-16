@@ -34,6 +34,20 @@ $exports
 if ($LASTEXITCODE -or ($exports -match 'ERROR:|^FAIL ') -or !($exports -match 'PASS range')) {
     throw "Range export regression"
 }
+& $Godot --headless --path . --script tests/parity.gd
+Confirm-AnchorResult
+function Compare-AnchorClip($Source, $Motion) {
+    & cargo run --release --locked --example compare -- $Source $Motion
+    Confirm-AnchorResult
+}
+Compare-AnchorClip .local/demo.anchor.json .local/demo.motion.json
+$lamp = Get-ChildItem -LiteralPath .local/workflow -Filter '*.anchor.json' | Where-Object { $_.BaseName -notlike '*.backup*' } | Select-Object -First 1
+Compare-AnchorClip $lamp.FullName .local/workflow/lamp.motion.json
+foreach ($mode in 0..2) {
+    foreach ($clip in 'network', 'fold') {
+        Compare-AnchorClip ".local/parity/$mode.anchor.json" ".local/parity/$mode-$clip.motion.json"
+    }
+}
 & $Python tools/check_exports.py
 Confirm-AnchorResult
 & $Godot --headless --path . --script tests/playback.gd

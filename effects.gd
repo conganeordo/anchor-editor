@@ -49,7 +49,7 @@ static func apply(r,l,verts,uv):
 				"裙摆": offset=Vector2(1,0.35)*amp*sin(phase-lag-TAU*p.x)*t*t
 				"重力": offset.y=fx.amount*t*t
 				"呼吸": offset=(verts[i]-center)*0.01*fx.amount*sin(phase)
-				"眨眼": offset.y=(center.y-verts[i].y)*pow(maxf(0,cos(phase)),40)*clampf(fx.amount/12,0,1)
+				"眨眼": offset.y=(center.y-verts[i].y)*pow(maxf(0,cos(phase)),40)*clampf(fx.amount/12.0,0,1)
 				"圆形碰撞":
 					var d=verts[i]-Vector2(fx.x,fx.y)
 					if d.length()<fx.amount: offset=(d.normalized() if d.length()>0 else Vector2.UP)*(fx.amount-d.length())
