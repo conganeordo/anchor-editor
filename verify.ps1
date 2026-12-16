@@ -24,6 +24,11 @@ Confirm-AnchorResult
 Confirm-AnchorResult
 & $Python tools/compare.py
 Confirm-AnchorResult
+$workflow = & $Godot --audio-driver Dummy --path . --quit-after 5000 --script res://tests/workflow.gd -- --export-workflow 2>&1
+$workflow
+if ($LASTEXITCODE -or ($workflow -match 'ERROR:|^FAIL ') -or !($workflow -match 'PASS lamp input workflow')) {
+    throw "Graphical workflow regression"
+}
 & $Godot --headless --path . --script bench.gd
 Confirm-AnchorResult
 Write-Output 'Anchor verification complete.'
