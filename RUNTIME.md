@@ -1,28 +1,64 @@
-# Anchor 运行时
+# Anchor 运行时接入
 
-选择编辑器顶部的导出类型，循环至 MOTION，导出当前片段。每个 .motion.json 独立打包贴图、三角形、逐帧顶点和动画事件。烘焙后不需要插件或关节求解器。导出的是角色本地空间，忽略编辑器缩放与平移。
+两种输入都能用于 Godot 和 Rust。可编辑工程使用 `anchor=2`，按时间重新计算关节和网格。动作包使用 `anchor_motion=1`，记录单片段的可见图层和逐帧顶点。编辑器选择 MOTION 即可生成。后者可以播放宿主不支持的插件效果，代价是文件变大，中间帧按邻近顶点线性插值。
+
+## Godot 4.8
+
+解压 Anchor-Godot.zip，导入 GodotPlayer/project.godot。左边播放工程，右边播放动作包。空格切换播放，R 反向，方向键逐帧，Home 归零。这个工程不依赖编辑器。可将 `addons/anchor` 整个复制到自己的项目，也可单独复制其中的 `motion_player.gd` 只播动作包。JSON 在导出游戏时要作为非资源文件一并打包。
+
+```gdscript
+extends Node2D
+
+var actor=preload("res://addons/anchor/anchor_player.gd").new()
+
+func _ready():
+    add_child(actor)
+    actor.position=Vector2(360,260)
+    actor.animation_event.connect(func(event): print(event))
+    if actor.load_file("res://samples/lamp.anchor.json"):
+        actor.play()
+```
+
+- 两种节点都支持 play(from_start)、pause、stop、seek(frame)、advance(seconds)、set_skin(title) 和 animation_finished 信号。传空字符串清除套装覆盖。loop 控制循环，speed 可为负。需要手动驱动时先 pause，再调用 advance，避免重复推进。
+- 工程播放器另有 play_clip(title, fade_seconds)，过渡混合锚点位置。运行时调用 actor.view.rig 修改数据后请注意，下一次采样可能由轨道重写这些值。工程可由 Godot 兼容读取旧版 anchor=1，重新另存后再交给 Rust。
+- 两种节点默认跟随宿主纹理过滤。需要与 Rust CPU 参考结果比较时，把节点的 texture_filter 设为 CanvasItem.TEXTURE_FILTER_NEAREST。
 
 ## Rust
 
+在便携包根目录下执行，源码环境可用 `cargo run --release --locked --` 替代程序名。
+
 ```powershell
-cargo test --locked --release
-cargo run --locked --release -- .local/demo.motion.json .local/frame.png 24
-cargo run --locked --release -- .local/demo.motion.json .local/loop.gif
+.\anchor-runtime.exe samples/lamp.anchor.json --list
+.\anchor-runtime.exe samples/lamp.anchor.json frame.png 24
+.\anchor-runtime.exe samples/lamp.motion.json loop.gif
+.\anchor-runtime.exe samples/lamp.anchor.json crop.png 12.5 --size 640x480 --center 15,0 --height 460
 ```
 
-将本仓库用作 path 依赖，调用 anchor_runtime::Player::load(bytes) 后，可以在游戏循环里通过 sample(seconds * fps, skin) 取得可交给引擎的顶点、三角形、纹理、透明度和 UV。render(frame, size, scale, skin) 另提供 CPU 参考光栅化。events() 提供事件列表。示例 CLI 第三个参数为浮点帧号，第四个为可选套装名。CLI 的 GIF 为 512 方图，PNG 为 1024 方图。
+第三个位置参数是帧号，第四个是套装名。--clip 指定工程片段，默认使用保存时的活动片段。未知套装在未定义它的层上沿用当前贴图。CLI 默认取景中心为原点、高度 512 个单位，PNG 默认输出 1024 方图，GIF 默认 512 方图。CLI 不自动套用编辑器的导出范围或音频设置。GIF 按累计时长分配百分之一秒的帧间隔，超过 100 fps 会拒绝。
 
-## Godot
+将仓库作为 Cargo path 依赖，包名 `anchor-runtime`。Project::load 解析工程，Player::load 解析烘焙动作。下面的代码演示独立播放时钟。可让多个实例借用同一个只读动画。
 
-- 运行时只需要 motion_player.gd。挂到 Node2D，source 指向 .motion.json。设置 playing、speed、skin，调用 seek(frame)，或连接 animation_event 信号。
-- 如果需要运行时修改锚点，使用可编辑工程和 anchor_player.gd。将 motion_player.gd、rig.gd、limb_solver.gd、stage.gd、document.gd、effects.gd、motion.gd、mesh_tools.gd 一并放在 Godot 工程根目录。source 指向 .anchor.json，节点支持 play_clip、set_skin、seek。导出项目时包含 JSON 文件。
+```rust
+use anchor_runtime::{Playback, Project, render_draws};
 
-## 播放控制与事件
+fn update(bytes: &[u8]) -> Result<(), String> {
+    let project = Project::load(bytes)?;
+    let mut clock = Playback::new(&project);
+    clock.play(true);
+    let tick = clock.tick(1.0 / 60.0)?;
+    for name in tick.events {
+        println!("{name}");
+    }
+    let draws = clock.sample(None);
+    let _pixels = render_draws(draws, 640, 480, 1.0, [0.0, 0.0])?;
+    Ok(())
+}
+```
 
-两个 Godot 节点都有 play(from_start)、pause()、stop()、seek(frame)、advance(seconds)、set_skin(title)。播放默认循环，设置 loop=false 可单次播放，结束发出 animation_finished。speed 支持负数。播放经过事件才发出 animation_event，拖动或直接 seek 不触发。正向以左开右闭区间计算，倒放以左闭右开区间计算。跨越多个循环时按经过顺序逐个触发，遇到同一循环边界时正向先发终点再发起点，反向相反。
+实际游戏中在加载时建立工程和时钟，每次更新仅调用 tick 和 sample。Draw 提供顶点、UV、三角形、贴图和透明度，宿主可以用自己的 GPU 渲染。Project 另有 clips、select_clip 和 anchors。项目自定义插件无法由 Rust 直接执行，遇到启用的未知效果将返回错误，可先通过编辑器烘焙。
 
-调用 advance 可手动驱动时间。此时应先用 pause 关闭节点自带的进度推进，避免两次计时。单文件动作用最后一个可见帧保持结尾，工程播放器可以采样作者在终点写入的额外姿势。
+## 事件语义
 
-## 一致性验收
+直接 seek 不触发事件。正向推进在 (旧帧, 新帧] 触发，倒放在 [新帧, 旧帧) 触发。跨多圈时按照经过顺序投递，循环边界正向先终点后起点，反向先起点后终点。Rust 的 tick 在暂停时不推进。单次跨过 65,536 个以上循环标记会拒绝该次推进，可以改为 seek 或将步长拆小。
 
-test.ps1 生成 .local/demo.motion.json。用 Rust CLI 渲染第 24 帧到 .local/rust.png，用 Godot 图形模式运行 `--path . -- --compare` 生成 .local/godot.png。运行 .local/psd/Scripts/python.exe tools/compare.py 校验形状、非空和预乘 RGBA 平均绝对差。两端都用最近邻采样，目标低于 2/255。该测试针对单个对照帧，不能保证极端网格重叠时逐像素相同。
+非循环时动作包在末尾保留最后一个可见帧，工程可以采到作者在终点写入的额外姿势。相同整数帧的顶点对照与透明度验证方法见 QA.md。
