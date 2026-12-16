@@ -186,7 +186,7 @@ func _draw():
 	draw_circle(Vector2(30,27),12,MINT,false,3,true)
 	draw_circle(Vector2(30,27),4,MINT)
 	label_at(53,35,"ANCHOR",LIGHT,21)
-	label_at(154,34,"0.3",MUTED,13)
+	label_at(154,34,"0.4",MUTED,13)
 	btn(223,12,62,"空白",func(): reset_doc(Rig.new()))
 	btn(292,12,62,"示例",func(): reset_doc(Demo.make()))
 	btn(361,12,62,"打开",func(): browse("open"))
@@ -232,13 +232,14 @@ func _draw():
 	draw_line(Vector2(timeline_x(frame),bottom+51),Vector2(timeline_x(frame),bottom+115),Color("ff965c"),2)
 	rect(Rect2(0,h-33,w,33),DARK)
 	label_at(17,h-11,message,MINT,13,w-260)
-	label_at(w-211,h-11,"兼容模式   /   ANCHOR  0.3",MUTED,12)
+	label_at(w-211,h-11,"兼容模式   /   ANCHOR  0.4",MUTED,12)
 
 func timeline_x(t):
 	return 133+(size.x-176)*t/LAST
 
 func set_tool(i):
 	tool=i
+	panels.stale=true
 	stage.pins=true
 	refresh(["拖动锚点摆姿势，拖动未绑定图片可移动图层","选中图层后点击图片加点，点击已有点可共享锚点","点击锚点切换固定状态"][tool])
 
@@ -387,6 +388,7 @@ func _gui_input(e):
 	if snap: p=p.snapped(Vector2(8,8))
 	if e is InputEventMouseMotion:
 		match dragging:
+			"paint": paint_at(p)
 			"pan":
 				stage.pan+=e.relative
 				stage.queue_redraw()
@@ -427,6 +429,9 @@ func _gui_input(e):
 	grab_offset=Vector2.ZERO
 	if e.button_index==MOUSE_BUTTON_MIDDLE:
 		dragging="pan"
+		return
+	if tool>=3:
+		edit_mesh(p,e.button_index==MOUSE_BUTTON_RIGHT)
 		return
 	var id=stage.nearest(p) if stage.pins else -1
 	if e.button_index==MOUSE_BUTTON_RIGHT or tool==2:
@@ -814,3 +819,74 @@ func joint_dialog():
 			r.solve(-1,Vector2.ZERO)
 			if auto_key: record()
 			refresh("已应用关节约束"))
+var brush=32.0
+var mirror=false
+var paint_strength=0.0
+
+func mirror_toggle():
+	mirror=not mirror
+
+func mesh_dialog():
+	form("重新生成会重置顶点和权重",{"网格分段 3–48":16,"透明区域减密 1/0":1,"笔刷半径 px":brush},func(v):
+		if not v.all(func(t): return t.is_valid_float()): return
+		brush=clampf(v[2].to_float(),2,500)
+		create_mesh(clampi(v[0].to_int(),3,48),v[1]=="1"))
+
+func create_mesh(n,alpha):
+	var l=r.layers[stage.selected]
+	if l.get("locked",false): return
+	remember()
+	l.soft=true
+	r.MeshTools.generate(l,n,alpha)
+	stage.mesh=true
+	refresh("生成 %d 个顶点 · 红色刚性，绿色柔性"%l.coords.size())
+
+func mesh_tool(i):
+	if not r.layers[stage.selected].has("coords"): create_mesh(16,true)
+	tool=i
+	stage.mesh=true
+	refresh("左键添加、右键移除顶点，V 返回" if i==3 else "左键涂刚性、右键恢复柔性，V 返回")
+
+func smooth_weights():
+	remember()
+	r.MeshTools.smooth(r.layers[stage.selected])
+	refresh()
+
+func edit_mesh(p,right):
+	var i=stage.selected
+	if i<0: return
+	var l=r.layers[i]
+	if l.get("locked",false) or not l.has("coords"): return
+	if tool==4:
+		remember()
+		dragging="paint"
+		paint_strength=1.0 if right else 0.0
+		paint_at(p)
+		return
+	if right:
+		var nearest=-1
+		var dist=14/stage.zoom
+		for j in range(4,l.coords.size()):
+			var d=p.distance_to(stage.geo[i][j])
+			if d<dist:
+				nearest=j
+				dist=d
+		if nearest<0: return
+		remember()
+		l.coords.remove_at(nearest)
+		l.weights.remove_at(nearest)
+	else:
+		var local=stage.local_at(i,p)
+		if local==null or l.coords.size()>=5000: return
+		var u=local/l.size
+		if l.coords.any(func(t): return t.distance_to(u)<0.001): return
+		remember()
+		l.coords.append(u)
+		l.weights.append(1.0)
+	r.MeshTools.triangulate(l)
+	refresh()
+
+func paint_at(p):
+	var i=stage.selected
+	r.MeshTools.paint(r.layers[i],stage.geo[i],p,brush/stage.zoom,paint_strength,mirror)
+	refresh()

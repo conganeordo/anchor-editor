@@ -63,6 +63,7 @@ static func decode(content):
 			var img=Image.new()
 			if img.load_png_from_buffer(Marshalls.base64_to_raw(l.assets[i]))!=OK: return null
 			l.assets[i]=r.asset(img)
+		if not r.MeshTools.valid(l) or not l.get('protect',false) is bool: return null
 		r.layers.append(l)
 	for k in d.frames:
 		if not k is Dictionary or not k.get("frame") is int or not k.get("pose") is Dictionary: return null

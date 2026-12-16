@@ -114,5 +114,21 @@ static func run(e):
 	for pair in loop.edges():
 		if absf(loop.points[pair[0]].p.distance_to(loop.points[pair[1]].p)-40)>0.05: return false
 	print("PASS joint angle, rail and closed loop")
+	e.select(0)
+	e.create_mesh(8,true)
+	var layer=e.r.layers[0]
+	var n=layer.coords.size()
+	e.mesh_tool(3)
+	var point=e.r.warp(layer,layer.size*Vector2(0.33,0.33))
+	e.edit_mesh(point,false)
+	if layer.coords.size()!=n+1: return false
+	e.edit_mesh(point,true)
+	if layer.coords.size()!=n: return false
+	e.mesh_tool(4)
+	e.edit_mesh(e.stage.geo[0][0],false)
+	e.dragging=""
+	e.smooth_weights()
+	if layer.weights.min()>=1 or e.Doc.decode(e.Doc.encode(e.r))==null: return false
+	print("PASS custom triangulation, paint, smoothing and persistence")
 	e.browse("import")
 	return true

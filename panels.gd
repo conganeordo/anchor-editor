@@ -193,6 +193,15 @@ func build_inspector():
 		button(h,"＋ 添加贴图",e.browse.bind("variant"))
 		button(inspector,"精确变换  ·  位置 / 缩放 / 旋转",e.transform_dialog)
 		field("透明度 %",roundi(l.get("opacity",1.0)*100),e.change_opacity)
+		h=row()
+		button(h,"生成网格",e.mesh_dialog)
+		button(h,"顶点",e.mesh_tool.bind(3),e.tool==3)
+		button(h,"笔刷",e.mesh_tool.bind(4),e.tool==4)
+		if l.has("weights"):
+			h=row()
+			button(h,"平滑",e.smooth_weights)
+			button(h,"防翻转",e.layer_value.bind("protect",not l.get("protect",false),i),l.get("protect",false))
+			button(h,"镜像",e.mirror_toggle,e.mirror)
 		heading("绑定点  ·  "+str(l.ids.size()))
 		for k in l.ids:
 			var a=e.r.points[k]

@@ -34,7 +34,8 @@ func nearest(p):
 
 func local_at(index,p):
 	var v=geo[index]
-	var ids=rig.indices
+	var ids=rig.triangles(rig.layers[index])
+	var uv=rig.uvs(rig.layers[index])
 	for j in range(0,ids.size(),3):
 		var a=ids[j]
 		var b=ids[j+1]
@@ -46,7 +47,7 @@ func local_at(index,p):
 		var x=(p-v[a]).cross(w)/det
 		var y=u.cross(p-v[a])/det
 		if x>=-0.00001 and y>=-0.00001 and x+y<=1.00001:
-			return (rig.uv[a]*(1-x-y)+rig.uv[b]*x+rig.uv[c]*y)*rig.layers[index].size
+			return (uv[a]*(1-x-y)+uv[b]*x+uv[c]*y)*rig.layers[index].size
 	return null
 
 func _draw():
@@ -73,14 +74,18 @@ func _draw():
 		var l=rig.layers[i]
 		if not l.visible: continue
 		var texture=l.assets[l.variant].tex
-		RenderingServer.canvas_item_add_triangle_array(get_canvas_item(),rig.indices,geo[i],PackedColorArray([Color(1,1,1,l.get('opacity',1.0))]),rig.uv,PackedInt32Array(),PackedFloat32Array(),texture.get_rid())
+		RenderingServer.canvas_item_add_triangle_array(get_canvas_item(),rig.triangles(l),geo[i],PackedColorArray([Color(1,1,1,l.get('opacity',1.0)) ]),rig.uvs(l),PackedInt32Array(),PackedFloat32Array(),texture.get_rid())
 	if clean: return
 	if mesh and selected>=0:
 		var v=geo[selected]
-		for j in range(0,rig.indices.size(),3):
-			var a=v[rig.indices[j]]
-			var b=v[rig.indices[j+1]]
-			var c=v[rig.indices[j+2]]
+		var l=rig.layers[selected]
+		var ids=rig.triangles(l)
+		if l.has('weights'):
+			for i in v.size(): draw_circle(v[i],2.6/zoom,Color('ff755f').lerp(mint,l.weights[i]))
+		for j in range(0,ids.size(),3):
+			var a=v[ids[j]]
+			var b=v[ids[j+1]]
+			var c=v[ids[j+2]]
 			draw_polyline([a,b,c],Color(0.2,0.96,0.83,0.55),0.8/zoom)
 	if not pins: return
 	if selected>=0:

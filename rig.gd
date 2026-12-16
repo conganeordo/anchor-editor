@@ -201,20 +201,40 @@ func warp(l,x):
 	var scale_factor=cs.length()/norm if mode==2 and norm>0.000001 else 1.0
 	return dst+(x-src).rotated(cs.angle())*scale_factor
 
+const MeshTools=preload("res://mesh_tools.gd")
+
+func uvs(l):
+	return PackedVector2Array(l.coords) if l.has("coords") else self.uv
+
+func triangles(l):
+	return PackedInt32Array(l.tris) if l.has("tris") else indices
+
 func geometry(l):
+	var coords=uvs(l)
 	var verts=PackedVector2Array()
 	if (l.soft and l.ids.size()>1) or l.get("wind",false):
-		for t in uv: verts.append(warp(l,t*l.size))
+		for t in coords: verts.append(warp(l,t*l.size))
 	else:
 		var base=warp(l,Vector2.ZERO)
 		var dx=warp(l,Vector2(l.size.x,0))-base
 		var dy=warp(l,Vector2(0,l.size.y))-base
-		for t in uv: verts.append(base+dx*t.x+dy*t.y)
+		for t in coords: verts.append(base+dx*t.x+dy*t.y)
 	if l.get("wind",false):
 		for j in verts.size():
-			var pixel=uv[j]*l.size
+			var pixel=coords[j]*l.size
 			var dist=pixel.y if l.local.is_empty() else INF
 			for pin in l.local: dist=minf(dist,pin.distance_to(pixel))
-			var phase=TAU*cursor/48.0-uv[j].y*3+uv[j].x*2
+			var phase=TAU*cursor/48.0-coords[j].y*3+coords[j].x*2
 			verts[j]+=Vector2(0.7,1.0)*minf(14,dist*0.18)*sin(phase)
+	if l.has("coords"):
+		var rigid=l.duplicate()
+		rigid.soft=false
+		var base=PackedVector2Array()
+		var p=warp(rigid,Vector2.ZERO)
+		var dx=warp(rigid,Vector2(l.size.x,0))-p
+		var dy=warp(rigid,Vector2(0,l.size.y))-p
+		for i in verts.size():
+			base.append(p+dx*coords[i].x+dy*coords[i].y)
+			verts[i]=base[i].lerp(verts[i],l.weights[i])
+		if l.get("protect",false): MeshTools.protect(l,verts,base)
 	return verts
