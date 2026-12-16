@@ -3,7 +3,7 @@ extends RefCounted
 var editor: WeakRef
 var e:
 	get: return editor.get_ref()
-var tree=Tree.new()
+var tree=preload("res://layer_tree.gd").new()
 var scroller=ScrollContainer.new()
 var inspector=VBoxContainer.new()
 var tab=0
@@ -34,9 +34,11 @@ func setup(owner):
 	tree.set_column_title(1,"显")
 	tree.set_column_title(2,"锁")
 	tree.column_titles_visible=true
-	tree.add_theme_constant_override("inner_item_margin_top",5)
-	tree.add_theme_constant_override("inner_item_margin_bottom",5)
+	tree.add_theme_constant_override("inner_item_margin_top",3)
+	tree.add_theme_constant_override("inner_item_margin_bottom",3)
 	tree.add_theme_constant_override("v_separation",5)
+	tree.blocked=func(): return e.exporting or e.dialog_open or not search.text.is_empty()
+	tree.move_requested.connect(e.reorder_layer)
 	tree.item_selected.connect(chosen)
 	tree.item_edited.connect(toggled)
 	tree.item_collapsed.connect(folded)
@@ -164,10 +166,10 @@ func update():
 		var item=tree.create_item(groups.get(group,root))
 		item.set_metadata(0,j)
 		item.set_text(0,l.title)
-		item.set_icon(0,l.assets[l.variant].tex)
-		item.set_icon_max_width(0,16)
+		item.set_icon(0,l.assets[l.variant].thumbnail)
+		item.set_icon_max_width(0,28)
 		item.set_custom_color(0,Color('70ebc8') if j==prev_layer else (Color('dbe3ef') if l.visible else Color('7a8495')))
-		item.set_tooltip_text(0,l.title)
+		item.set_tooltip_text(0,l.title+"  ·  "+str(int(l.size.x))+" × "+str(int(l.size.y))+"\n拖动排序或移入组，双击重命名")
 		for col in [1,2]:
 			item.set_cell_mode(col,TreeItem.CELL_MODE_CHECK)
 			item.set_editable(col,true)

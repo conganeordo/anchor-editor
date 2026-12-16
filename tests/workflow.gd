@@ -78,6 +78,15 @@ func drag(start,finish):
 	send_mouse(finish,false)
 	await settle()
 
+func layer_position(i):
+	var tree=editor.panels.tree
+	var item=tree.get_root().get_first_child()
+	while item:
+		if item.get_metadata(0)==i:
+			return tree.global_position+tree.get_item_area_rect(item,0).get_center()
+		item=item.get_next()
+	return Vector2.ZERO
+
 func choose_layer(i):
 	var tree=editor.panels.tree
 	var item=tree.get_root().get_first_child()
@@ -170,6 +179,29 @@ func run():
 	expect(editor.r.points[2].p.distance_to(Vector2(38,-115))<0.5,"one drag = one undo")
 	await key(KEY_Y,true)
 	expect(editor.r.points[2].p.distance_to(shade)<0.5,"redo")
+	phase="bend"
+	await choose_layer(0)
+	var cable=editor.r.layers[0]
+	var before=editor.stage.geo[0].duplicate()
+	var fixed=editor.r.points[0].p
+	var start_tip=editor.r.points[4].p
+	await drag(design(120,368),design(102,366))
+	var tip=editor.r.points[4].p
+	expect(tip.distance_to(Vector2(-98,166))<0.5,"cable endpoint follows drag")
+	expect(editor.r.points[0].p.distance_to(fixed)<0.001,"base remains still")
+	expect(editor.r.points[2].p.distance_to(shade)<0.01,"shade not affected by cable")
+	var after=editor.stage.geo[0]
+	# A rigid transform preserves every pair distance. Test points close to
+	# the plug and base, both inside the same imported layer.
+	var a=18*23+9
+	var b=20*23+18
+	var delta=absf(before[a].distance_to(before[b])-after[a].distance_to(after[b]))
+	print("Cable internal distance changed by ",delta," px")
+	expect(cable.soft and delta>0.5,"non-rigid mesh deformation")
+	await key(KEY_Z,true)
+	expect(editor.r.points[4].p.distance_to(start_tip)<0.01,"undo bend")
+	await key(KEY_Y,true)
+	expect(editor.r.points[4].p.distance_to(tip)<0.01,"redo bend")
 	await screenshot("pose")
 	await choose_layer(4)
 	await button("＋ 添加贴图")
@@ -179,6 +211,18 @@ func run():
 		d.file_selected.emit(output.path_join("灯具 parts/日落 · Sunset.png"))
 		await settle()
 	expect(editor.r.layers[4].variant==1,"variant applied")
+	phase="order"
+	var old_names=editor.r.layers.map(func(l):return l.title)
+	await drag(layer_position(4),layer_position(2))
+	var names=editor.r.layers.map(func(l):return l.title)
+	print("Stack after drag ",names)
+	expect(names.find(old_names[4])==2,"drop row onto another")
+	if names!=old_names:
+		expect(editor.r.layers[2].variant==1,"texture travels with layer")
+		await key(KEY_Z,true)
+		expect(old_names==editor.r.layers.map(func(l):return l.title),"undo stack change")
+		expect(editor.r.layers[4].variant==1,"undo keeps animated texture")
+		await choose_layer(4)
 	phase="save"
 	await key(KEY_S,true)
 	d=file_dialog()
@@ -204,6 +248,7 @@ func run():
 	expect(editor.r.layers[4].variant==0,"reopened first texture")
 	await click(Vector2(editor.timeline_x(24),editor.timeline.position.y+60))
 	expect(editor.r.points[2].p.distance_to(shade)<0.05,"reopened position")
+	expect(editor.r.points[4].p.distance_to(tip)<0.05,"reopened flexible cable")
 	await screenshot("reopened")
 	phase="playback"
 	await key(KEY_SPACE)

@@ -359,9 +359,18 @@ func delete_key():
 
 func move_layer(dir):
 	var i=stage.selected
-	var j=i+dir
-	if i<0 or j<0 or j>=r.layers.size(): return
+	if i<0: return
+	reorder_layer(i,i+dir,r.layers[i].get("group",""))
+
+func reorder_layer(i,j,group):
+	if exporting or dialog_open or i<0 or i>=r.layers.size() or j<0 or j>=r.layers.size(): return
+	if i==j and group==r.layers[i].get("group",""): return
+	if r.layers[i].get("locked",false):
+		refresh("请先解锁图层")
+		return
 	remember()
+	timeline.reset()
+	r.layers[i].group=group
 	r.layers.insert(j,r.layers.pop_at(i))
 	for s in r.poses(): s.v.insert(j,s.v.pop_at(i))
 	select(j)
@@ -588,10 +597,7 @@ func _gui_input(e):
 			if not l.visible or l.get('locked',false): continue
 			var local=stage.local_at(i,p)
 			if local==null: continue
-			var img=l.assets[l.variant].tex.get_image()
-			if img!=null and not img.is_empty():
-				var pixel=Vector2i(local/l.size*Vector2(img.get_size()))
-				if img.get_pixelv(pixel.clamp(Vector2i.ZERO,img.get_size()-Vector2i.ONE)).a<0.05: continue
+			if not preload("res://artwork.gd").hit(l,local): continue
 			select(i)
 			if l.ids.is_empty():
 				dragging="image"

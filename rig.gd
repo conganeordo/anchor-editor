@@ -61,7 +61,7 @@ func point(p, fixed=false):
 	return points.size()-1
 
 func asset(img):
-	return {"tex":ImageTexture.create_from_image(img),"png":Marshalls.raw_to_base64(img.save_png_to_buffer())}
+	return preload("res://artwork.gd").make(img)
 
 func layer(title,img,origin,ids=[],soft=false):
 	var l={"title":title,"assets":[asset(img)],"variant":0,"origin":origin,"size":Vector2(img.get_size()),"ids":ids.duplicate(),"local":[],"soft":soft,"visible":true}
