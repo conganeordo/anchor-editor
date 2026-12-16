@@ -3,6 +3,7 @@ extends RefCounted
 # Points are shared across layers. Each binding stores a pixel in the original texture.
 var points = []
 var layers = []
+const Limb=preload("res://limb_solver.gd")
 const Motion=preload("res://motion.gd")
 var current="主动画"
 var clips={"主动画":Motion.clip()}
@@ -103,6 +104,9 @@ func sample(t):
 func apply_targets(targets):
 	if targets.is_empty(): return
 	var pairs=edges()
+	if targets.size()==1:
+		var id=targets.keys()[0]
+		if Limb.solve(self,pairs,id,targets[id]): return
 	var held={}
 	for i in targets:
 		points[i].p=targets[i]
@@ -142,6 +146,7 @@ func edges():
 func solve(id,target):
 	if id>=0 and points[id].fixed: return
 	var pairs=edges()
+	if id>=0 and Limb.solve(self,pairs,id,target): return
 	if id<0:
 		project([] if mode==2 else pairs,48)
 		return
@@ -166,14 +171,7 @@ func solve(id,target):
 		return
 	project(pairs,32)
 	if mode==1 and target.distance_to(points[id].p)>1.5:
-		var connected={id:true}
-		for j in points.size():
-			var count=connected.size()
-			for e in pairs:
-				if connected.has(e[0]) or connected.has(e[1]):
-					connected[e[0]]=true
-					connected[e[1]]=true
-			if connected.size()==count: break
+		var connected=Limb.component(pairs,id)
 		var offset=target-points[id].p
 		for i in connected:
 			points[i].p+=offset

@@ -15,7 +15,7 @@ cargo run --locked --release -- .local/demo.motion.json .local/loop.gif
 ## Godot
 
 - 运行时只需要 motion_player.gd。挂到 Node2D，source 指向 .motion.json。设置 playing、speed、skin，调用 seek(frame)，或连接 animation_event 信号。
-- 如果需要运行时修改锚点，使用可编辑工程和 anchor_player.gd。将 rig.gd、stage.gd、document.gd、effects.gd、motion.gd、mesh_tools.gd 一并放在 Godot 工程根目录。source 指向 .anchor.json，节点支持 play_clip、set_skin、seek。导出项目时包含 JSON 文件。
+- 如果需要运行时修改锚点，使用可编辑工程和 anchor_player.gd。将 rig.gd、limb_solver.gd、stage.gd、document.gd、effects.gd、motion.gd、mesh_tools.gd 一并放在 Godot 工程根目录。source 指向 .anchor.json，节点支持 play_clip、set_skin、seek。导出项目时包含 JSON 文件。
 
 ## 一致性验收
 
