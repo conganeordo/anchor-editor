@@ -3,8 +3,8 @@ extends RefCounted
 # Points are shared across layers. Each binding stores a pixel in the original texture.
 var points = []
 var layers = []
-const Limb=preload("res://limb_solver.gd")
-const Motion=preload("res://motion.gd")
+const Limb=preload("limb_solver.gd")
+const Motion=preload("motion.gd")
 var current="主动画"
 var clips={"主动画":Motion.clip()}
 var keys:
@@ -61,7 +61,7 @@ func point(p, fixed=false):
 	return points.size()-1
 
 func asset(img):
-	return preload("res://artwork.gd").make(img)
+	return preload("artwork.gd").make(img)
 
 func layer(title,img,origin,ids=[],soft=false):
 	var l={"title":title,"assets":[asset(img)],"variant":0,"origin":origin,"size":Vector2(img.get_size()),"ids":ids.duplicate(),"local":[],"soft":soft,"visible":true}
@@ -271,8 +271,8 @@ func warp(l,x):
 	var scale_factor=cs.length()/norm if mode==2 and norm>0.000001 else 1.0
 	return dst+(x-src).rotated(cs.angle())*scale_factor
 
-const Effects=preload('res://effects.gd')
-const MeshTools=preload("res://mesh_tools.gd")
+const Effects=preload('effects.gd')
+const MeshTools=preload("mesh_tools.gd")
 
 const QUAD=[Vector2.ZERO,Vector2.RIGHT,Vector2.DOWN,Vector2.ONE]
 var fits={}

@@ -1,0 +1,13 @@
+config_version=5
+[application]
+config/name="Anchor Playback"
+run/main_scene="res://view.tscn"
+config/features=PackedStringArray("4.8","GL Compatibility")
+[display]
+window/size/viewport_width=1024
+window/size/viewport_height=580
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+[rendering]
+renderer/rendering_method="gl_compatibility"
+environment/defaults/default_clear_color=Color(0.06,0.085,0.13,1)

@@ -15,7 +15,6 @@ var data={}
 var cursor=0.0
 
 func _ready():
-	texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
 	if source!="": load_file(source)
 
 func load_file(path):

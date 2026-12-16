@@ -51,6 +51,18 @@ foreach ($mode in 0..2) {
 & $Python tools/check_exports.py
 Confirm-AnchorResult
 Copy-Item -LiteralPath $lamp -Destination .local/workflow/lamp.anchor.json
+& $Python tools/player_bundle.py
+Confirm-AnchorResult
+$player = & $Godot --headless --path .local/GodotPlayer --quit-after 200 -- --check 2>&1
+$player
+if ($LASTEXITCODE -or ($player -match 'ERROR:|^FAIL ') -or !($player -match 'PASS isolated Godot player')) {
+    throw "Isolated player project failed"
+}
+$raster = & $Godot --audio-driver Dummy --path .local/GodotPlayer --quit-after 200 -- --snapshot 2>&1
+$raster
+if ($LASTEXITCODE -or ($raster -match 'ERROR:|^FAIL ') -or !($raster -match 'Godot render comparison')) {
+    throw "Godot render comparison failed"
+}
 & $Godot --headless --path . --script tests/playback.gd
 Confirm-AnchorResult
 & $Godot --headless --path . --script bench.gd

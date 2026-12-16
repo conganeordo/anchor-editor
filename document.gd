@@ -41,7 +41,7 @@ static func decode(content):
 	var d=map_values(raw,false)
 	if not d is Dictionary or d.get("anchor") not in [1,2]: return null
 	if not d.get("points") is Array or not d.get("layers") is Array: return null
-	var r=preload("res://rig.gd").new()
+	var r=preload("rig.gd").new()
 	if not d.get("mode") in [0,1,2]: return null
 	r.mode=int(d.mode)
 	if typeof(d.get("cursor",0)) not in [TYPE_FLOAT,TYPE_INT]: return null
@@ -103,7 +103,7 @@ static func decode(content):
 		r.clips[r.current]=r.Motion.clip(c.title,c.length,c.fps)
 		r.clips[r.current].events=c.events
 		if c.has("render"):
-			if preload("res://render_settings.gd").validate(c.render,c.length)!="": return null
+			if preload("render_settings.gd").validate(c.render,c.length)!="": return null
 			r.clips[r.current].render=c.render
 		if c.has("guide"):
 			if not c.guide is String: return null

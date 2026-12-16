@@ -6,7 +6,7 @@ extends Node2D
 @export var loop=true
 signal animation_event(event_name)
 signal animation_finished
-const Transport=preload("res://motion_player.gd")
+const Transport=preload("motion_player.gd")
 
 var transition={}
 var fade_duration=0.0
@@ -30,7 +30,7 @@ func set_skin(title):
 	seek(view.rig.cursor)
 	return true
 
-var view=preload("res://stage.gd").new()
+var view=preload("stage.gd").new()
 
 func _ready():
 	view.clean=true
@@ -39,7 +39,7 @@ func _ready():
 	if source!="": load_file(source)
 
 func load_file(path):
-	var rig=preload("res://document.gd").decode(FileAccess.get_file_as_string(path))
+	var rig=preload("document.gd").decode(FileAccess.get_file_as_string(path))
 	if rig==null: return false
 	transition={}
 	view.rig=rig

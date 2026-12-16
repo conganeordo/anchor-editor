@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import tempfile
 import zipfile
+import player_bundle
 
 ROOT = Path(__file__).resolve().parents[1]
 LOCAL = ROOT / ".local"
@@ -113,6 +114,9 @@ def build(engine, out, report):
     (app / "BUILD.txt").write_text(
         f"Anchor preview\nCommit {rev}\nGodot {output(engine, '--version')}\n{output('rustc','--version')}\n",
         encoding="utf-8")
+    player = out / "GodotPlayer"
+    player_bundle.install(app, player, samples)
+    archive(player, out / "Anchor-Godot.zip")
     dist = out / "Anchor-Windows-x64.zip"
     archive(app, dist)
     smoke(dist)
@@ -120,9 +124,10 @@ def build(engine, out, report):
     run("git", "bundle", "verify", out / "Anchor.bundle")
     if report:
         shutil.copy2(report, out / "verification.log")
-    for name in ["reopened.png","pose.png","binding.png","curve.png","library.png","export-config.png"]:
+    for name in ["reopened.png","pose.png","binding.png","curve.png","library.png","export-config.png","handles.png","help.png"]:
         if (WORK / name).is_file():
             shutil.copy2(WORK / name, out / name)
+    shutil.copy2(LOCAL / "GodotPlayer/comparison.png", out / "players.png")
     sequence = Path((WORK / "sequence.txt").read_text(encoding="utf-8").strip())
     run("ffmpeg", "-loglevel", "error", "-n", "-framerate", "24",
         "-i", sequence / "%04d.png", "-filter_complex", "color=c=0x141C2A:s=1024x1024:r=24[bg];[bg][0:v]overlay=shortest=1,format=yuv420p",

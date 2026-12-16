@@ -1571,6 +1571,7 @@ func compare():
 	add_child(vp)
 	var player=preload("res://motion_player.gd").new()
 	player.playing=false
+	player.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
 	player.position=Vector2(512,512)
 	player.scale=Vector2(2,2)
 	vp.add_child(player)
