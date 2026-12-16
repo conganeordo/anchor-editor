@@ -16,9 +16,9 @@ Confirm-AnchorResult
 & "$PSScriptRoot/test.ps1" -Godot $Godot
 & $Python tools/validate.py
 Confirm-AnchorResult
-& cargo test --release --locked
+& cargo test --quiet --release --locked
 Confirm-AnchorResult
-& cargo run --release --locked -- .local/demo.motion.json .local/rust.png 24
+& cargo run --quiet --release --locked -- .local/demo.motion.json .local/rust.png 24
 Confirm-AnchorResult
 & $Godot --audio-driver Dummy --path . -- --compare
 Confirm-AnchorResult
@@ -37,12 +37,12 @@ if ($LASTEXITCODE -or ($exports -match 'ERROR:|^FAIL ') -or !($exports -match 'P
 & $Godot --headless --path . --script tests/parity.gd
 Confirm-AnchorResult
 function Compare-AnchorClip($Source, $Motion) {
-    & cargo run --release --locked --example compare -- $Source $Motion
+    & cargo run --quiet --release --locked --example compare -- $Source $Motion
     Confirm-AnchorResult
 }
 Compare-AnchorClip .local/demo.anchor.json .local/demo.motion.json
-$lamp = Get-ChildItem -LiteralPath .local/workflow -Filter '*.anchor.json' | Where-Object { $_.BaseName -notlike '*.backup*' } | Select-Object -First 1
-Compare-AnchorClip $lamp.FullName .local/workflow/lamp.motion.json
+$lamp = Join-Path '.local/workflow' (([string][char]0x5DE5)+[char]0x4F5C+[char]0x706F+'.anchor.json')
+Compare-AnchorClip $lamp .local/workflow/lamp.motion.json
 foreach ($mode in 0..2) {
     foreach ($clip in 'network', 'fold') {
         Compare-AnchorClip ".local/parity/$mode.anchor.json" ".local/parity/$mode-$clip.motion.json"
@@ -50,6 +50,7 @@ foreach ($mode in 0..2) {
 }
 & $Python tools/check_exports.py
 Confirm-AnchorResult
+Copy-Item -LiteralPath $lamp -Destination .local/workflow/lamp.anchor.json
 & $Godot --headless --path . --script tests/playback.gd
 Confirm-AnchorResult
 & $Godot --headless --path . --script bench.gd
