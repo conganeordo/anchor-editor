@@ -6,6 +6,7 @@ var pan=Vector2.ZERO
 var active=-1
 var selected=-1
 var mesh=false
+var handles=preload("res://transform_handles.gd").new()
 var pins=true
 var geo=[]
 var ghosts=[]
@@ -87,6 +88,7 @@ func _draw():
 		for v in [Vector2.ZERO,Vector2.RIGHT,Vector2.DOWN,Vector2.ONE]:
 			var corner=camera_frame.position+v*camera_frame.size
 			draw_rect(Rect2(corner-Vector2.ONE*3/zoom,Vector2.ONE*6/zoom),Color("81dfff"))
+	handles.draw(self)
 	if mesh and selected>=0:
 		var v=geo[selected]
 		var l=rig.layers[selected]

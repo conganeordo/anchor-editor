@@ -200,6 +200,7 @@ func build_inspector():
 		button(inspector,"贴图库  ·  选择 / 替换 / 整理",e.variant_library)
 		button(inspector,"精确变换  ·  位置 / 缩放 / 旋转",e.transform_dialog)
 		if l.ids.size()<=1:
+			button(inspector,"R  ·  画布旋转与缩放",e.toggle_handles,e.stage.handles.visible)
 			field("旋转 °",snappedf(l.get("turn",0.0),0.01),e.change_numeric.bind("turn"))
 			field("缩放 %",snappedf(l.get("magnify",1.0)*100,0.01),e.change_numeric.bind("magnify"))
 		field("透明度 %",roundi(l.get("opacity",1.0)*100),e.change_opacity)

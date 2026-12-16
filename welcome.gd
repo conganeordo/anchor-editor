@@ -51,7 +51,7 @@ static func show(e):
 [color=#68edc5]04    记录动作[/color]    按 K 记录，点击时间尺换帧，再拖动。空格播放或暂停。
 [color=#68edc5]05    换图与导出[/color]    贴图库选择图片。先在导出设置取景，再点导出动画。
 
-[color=#aabfd5]画布[/color]    中键平移   滚轮缩放   Shift 拖框多选   M 网格   F 固定
+[color=#aabfd5]画布[/color]    中键平移   滚轮缩放   Shift 拖框多选   M 网格   R 旋转与缩放
 [color=#aabfd5]时间轴[/color]    拖框多选   Ctrl 拖动复制   Ctrl 滚轮缩放   Shift 滚轮平移
 [color=#aabfd5]文件[/color]    Ctrl+O 打开   Ctrl+S 保存   Ctrl+Shift+S 另存   Ctrl+Z / Y 撤销与重做"""
 	body.add_child(guide)

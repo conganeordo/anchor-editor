@@ -126,6 +126,7 @@ func layout(fit=true):
 	queue_redraw()
 
 func select(i):
+	stage.handles.visible=false
 	timeline.pinned=false
 	stage.multi.clear()
 	if tool>=3: tool=0
@@ -349,7 +350,18 @@ func show_help():
 func timeline_x(t):
 	return timeline.px(t)
 
+func toggle_handles():
+	if not stage.handles.available(stage):
+		refresh("请先选择未锁定且只有零个或一个锚点的图层")
+		return
+	playing=false
+	var show=not stage.handles.visible
+	set_tool(0)
+	stage.handles.visible=show
+	refresh("拖橙圈旋转，拖蓝块缩放，Ctrl 吸附，Esc 取消，R 退出" if show else "已关闭变换手柄")
+
 func set_tool(i):
+	stage.handles.visible=false
 	tool=i
 	panels.stale=true
 	stage.pins=true
@@ -582,6 +594,19 @@ func _gui_input(e):
 	if not (e is InputEventMouseMotion or e is InputEventMouseButton): return
 	var m=e.position
 	var p=stage.world(m-stage.position)
+	if dragging=="handle":
+		if e is InputEventMouseMotion:
+			stage.handles.preview(stage,p,e.ctrl_pressed)
+			message="旋转 %.1f°"%stage.handles.current if stage.handles.prop=="turn" else "缩放 %.1f%%"%(stage.handles.current*100)
+			queue_redraw()
+		elif e.button_index==MOUSE_BUTTON_LEFT and not e.pressed:
+			dragging=""
+			stage.handles.finish(self,true)
+		return
+	if e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT and e.pressed and stage.get_rect().has_point(m) and stage.handles.begin(stage,p):
+		playing=false
+		dragging="handle"
+		return
 	if snap: p=p.snapped(Vector2(8,8))
 	if e is InputEventMouseMotion:
 		if dragging=="": queue_redraw()
@@ -700,6 +725,10 @@ func _gui_input(e):
 var grab_offset=Vector2.ZERO
 func _unhandled_key_input(e):
 	if get_viewport().gui_get_focus_owner() is LineEdit: return
+	if e is InputEventKey and e.pressed and e.keycode==KEY_ESCAPE and dragging=="handle":
+		dragging=""
+		stage.handles.finish(self,false)
+		return
 	if not e is InputEventKey or dialog_open or exporting or dragging!="" or not e.pressed or e.echo: return
 	if e.ctrl_pressed:
 		match e.keycode:
@@ -720,6 +749,7 @@ func _unhandled_key_input(e):
 		KEY_V: set_tool(0)
 		KEY_F: set_tool(2)
 		KEY_M: toggle_mesh()
+		KEY_R: toggle_handles()
 		KEY_LEFT: seek(round(frame)-1)
 		KEY_RIGHT: seek(round(frame)+1)
 		KEY_DELETE:
@@ -731,7 +761,7 @@ func _unhandled_key_input(e):
 			elif stage.active>=0: remove_point()
 
 func import_files(paths):
-	if exporting or dialog_open: return
+	if exporting or dialog_open or dragging!="": return
 	if paths.size()==1 and paths[0].to_lower().ends_with(".anchor.json"):
 		request_open(paths[0])
 		return
@@ -912,6 +942,9 @@ func cancel_export():
 	if current_job: current_job.cancel()
 
 func _notification(what):
+	if what in [NOTIFICATION_WM_CLOSE_REQUEST,NOTIFICATION_APPLICATION_FOCUS_OUT] and dragging=="handle":
+		dragging=""
+		stage.handles.finish(self,false)
 	if what==NOTIFICATION_WM_CLOSE_REQUEST:
 		if exporting: return
 		if not dialog_open: confirm_change(func(): get_tree().quit())
@@ -1192,6 +1225,7 @@ func create_mesh(n,alpha):
 	refresh("生成 %d 个顶点 · 红色刚性，绿色柔性"%l.coords.size())
 
 func mesh_tool(i):
+	stage.handles.visible=false
 	if not r.layers[stage.selected].has("coords"): create_mesh(16,true)
 	tool=i
 	stage.mesh=true
