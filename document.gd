@@ -65,7 +65,10 @@ static func decode(content):
 		if typeof(l.get("opacity",1)) not in [TYPE_FLOAT,TYPE_INT] or l.get("opacity",1)<0 or l.get("opacity",1)>1: return null
 		if not l.get("visible") is bool or not l.get("soft") is bool: return null
 		if not l.get("wind",false) is bool or l.size.x<=0 or l.size.y<=0: return null
-		if typeof(l.get("angle",0)) not in [TYPE_FLOAT,TYPE_INT]: return null
+		for prop in ["angle","turn","magnify","base_turn","base_magnify"]:
+			if typeof(l.get(prop,0)) not in [TYPE_FLOAT,TYPE_INT] or not is_finite(l.get(prop,0)): return null
+		for prop in ["magnify","base_magnify"]:
+			if l.get(prop,1)<0.01 or l.get(prop,1)>100: return null
 		if not l.get("ids") is Array or not l.get("local") is Array or l.ids.size()!=l.local.size(): return null
 		for i in l.ids.size():
 			if not l.ids[i] is int or l.ids[i]<0 or l.ids[i]>=r.points.size() or not l.local[i] is Vector2: return null
@@ -109,7 +112,7 @@ static func decode(content):
 	for a in r.points:
 		if not r.Motion.validate(a,r.clips,["p"]): return null
 	for l in r.layers:
-		if not r.Motion.validate(l,r.clips,["variant","opacity"]): return null
+		if not r.Motion.validate(l,r.clips,r.Motion.LAYER_PROPERTIES): return null
 	return r
 
 static func read_frames(r,frames):

@@ -10,7 +10,7 @@ MIT。采用 UTF-8 JSON，数组零基索引，坐标原点在角色中心，x �
 - layers 按从后至前绘制。title、origin、size、visible、soft、assets、variant、ids、local 为基础信息。origin 为未旋转左上角，angle 为弧度且绕中心旋转，size 为贴图显示尺寸。ids 引用 points，等长 local 记录局部像素坐标。刚性层约束所有点对，柔性层约束相邻点对。mode 为 0 限制、1 联动、2 拉伸。固定点不参与距离分配，其余位移按质量倒数分摊。
 - assets 为贴图数组，variant 为当前索引。skins 从套装名映射至索引。opacity 默认 1，base_opacity 为没有独立透明度轨时的回退值。group、locked 仅用于编辑。自定义网格 coords 是归一化 UV 向量，tris 为按三元组排列的顶点索引，weights 与顶点一一对应，从 0 刚性到 1 柔性。protect 启用翻转保护。wind 和 effects 详见 [效果接口](EFFECTS.md)。
 - clips 的 title 唯一，length 为终点帧，fps 为帧率，循环范围 [0,length)。frames 项有 frame 和 pose，pose.p 与 points 等长，pose.v 与 layers 等长。相邻姿势线性采样后投影距离和角度约束，贴图取左值，区间外用最近值。events 项为 t 和 name。guide 是可选 Base64 MP3，仅编辑预览。rest 为可选的片段初始姿势，结构与 pose 相同。只有独立轨道而没有全身帧的片段，从 rest 还原，再计算每条轨道。旧文件缺此字段时使用打开文件时的姿势。
-- 对象的 tracks 以片段名为键，内层按属性名映射到时间严格递增的数组。锚点 p、图层 opacity 和 variant 的样本有 t、value、curve。curve 为 linear、step 或两个纵向控制值 [a,b]，归一化时间 u 的插值因子为 3(1−u)²ua + 3(1−u)u²b + u³。variant 必须阶跃。先采样全身，再覆盖属性，若位置改变再次投影约束。求解时先保持独立轨道目标点，让邻点调整位置，再放开目标以消除约束冲突。不可达的目标仍会受到距离、关节和其他点影响。
+- 对象的 tracks 以片段名为键，内层按属性名映射到时间严格递增的数组。锚点 p、图层 opacity、turn（角度制旋转）、magnify（正倍率）和 variant 的样本有 t、value、curve。curve 为 linear、step 或两个纵向控制值 [a,b]，归一化时间 u 的插值因子为 3(1−u)²ua + 3(1−u)u²b + u³。variant 必须阶跃。先采样全身，再覆盖属性，若位置改变再次投影约束。求解时先保持独立轨道目标点，让邻点调整位置，再放开目标以消除约束冲突。不可达的目标仍会受到距离、关节和其他点影响。
 - rig.gd 与 limb_solver.gd 是参考求解器。固定基点、单中间关节和叶端点组成的两段支链用余弦定理求精确目标，取合法弯曲区间内距离目标最近且延续原来弯曲方向的解。闭环和其他网络使用迭代投影。局部加权旋转拟合以静止图层为输入。对仅仿射变换的层只发出四个顶点。默认可变形网格为 22×22 单元。效果按堆栈顺序执行，最后混合刚性和柔性结果并按需检查翻转。
 
 ## 烘焙动作 .motion.json

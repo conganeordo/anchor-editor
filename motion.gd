@@ -1,5 +1,8 @@
 extends RefCounted
 
+const LAYER_PROPERTIES=["variant","opacity","turn","magnify"]
+const DEFAULTS={"turn":0.0,"magnify":1.0,"opacity":1.0,"variant":0,"p":Vector2.ZERO}
+
 static func clip(title="主动画",length=48,fps=24):
 	return {"title":title,"length":length,"fps":fps,"keys":{},"events":[]}
 
@@ -50,6 +53,8 @@ static func validate(obj,clips,props):
 				elif c not in ["linear","step"]: return false
 				var v=k.get("value")
 				if prop=="p" and not v is Vector2: return false
-				if prop=="variant" and (not v is int or v<0 or v>=obj.assets.size() or c!="step"): return false
+				if prop=="variant" and (not v is int or v<0 or v>=obj.assets.size() or not c is String or c!="step"): return false
+				if prop in ["magnify","turn"] and (typeof(v) not in [TYPE_FLOAT,TYPE_INT] or not is_finite(v)): return false
+				if prop=="magnify" and (v<0.01 or v>100): return false
 				if prop=="opacity" and (typeof(v) not in [TYPE_FLOAT,TYPE_INT] or v<0 or v>1): return false
 	return true

@@ -47,6 +47,7 @@ var dirty:
 	get: return session.dirty()
 var dialog_open=false
 var auto_key=true
+var animating=true
 var exporting=false
 
 func _ready():
@@ -143,6 +144,7 @@ func reset_doc(next,file="",unsaved=false):
 	panels.tab=0
 	panels.stale=true
 	r=next
+	animating=not r.keys.is_empty() or r.clips[r.current].has('rest')
 	channel='pose'
 	stage.ghosts.clear()
 	clipboard=null
@@ -169,19 +171,25 @@ func ensure_record_base():
 	r.ensure_rest({"p":prev[0].map(func(a):return a.p),"v":prev[1].map(func(l):return l.variant)})
 
 func record():
+	animating=true
 	ensure_record_base()
 	frame=round(frame)
 	var obj=subject()
 	if obj!=null:
 		var track=r.Motion.track(obj,r.current,channel,true)
-		if channel=="opacity" and not obj.has("base_opacity"):
-			obj.base_opacity=session.previous()[1][stage.selected].get("opacity",1.0) if not history.is_empty() else 1.0
-		if track.is_empty() and frame>0 and not history.is_empty():
+		var default_value=r.Motion.DEFAULTS[channel]
+		var prior_value=obj.get(channel,default_value)
+		if not history.is_empty():
 			var previous=session.previous()
 			var prior=previous[0] if channel=="p" else previous[1]
 			var idx=stage.active if channel=="p" else stage.selected
-			if idx>=0 and idx<prior.size(): r.Motion.put(track,0,prior[idx].get(channel,1.0),"step" if channel=="variant" else curve)
-		r.Motion.put(track,int(frame),obj.get(channel,1.0),"step" if channel=="variant" else curve)
+			if idx>=0 and idx<prior.size(): prior_value=prior[idx].get(channel,default_value)
+			elif channel=="p" and idx>=0: prior_value=r.clips[r.current].rest.p[idx]
+		if channel in ["opacity","turn","magnify"] and not obj.has("base_"+channel):
+			obj["base_"+channel]=prior_value
+		var interpolation="step" if channel=="variant" else curve
+		if track.is_empty() and frame>0: r.Motion.put(track,0,prior_value,interpolation)
+		r.Motion.put(track,int(frame),obj.get(channel,default_value),interpolation)
 	else: r.keys[int(frame)]=r.pose()
 	refresh("已记录第 %d 帧"%frame)
 
@@ -193,6 +201,7 @@ func seek(t):
 	ghosts()
 
 func toggle_play():
+	animating=true
 	playing=not playing
 	stage.ghosts.clear()
 	if playing and frame>=LAST: seek(0)
@@ -277,6 +286,8 @@ func _draw():
 		btn(LEFT+15+i*99,65,92,["V  拖动","A  加锚点","F  固定"][i],set_tool.bind(i),tool==i)
 	btn(LEFT+320,65,62,"网格",toggle_mesh,stage.mesh)
 	btn(LEFT+389,65,62,"锚点",toggle_pins,stage.pins)
+	if x-LEFT>=690:
+		btn(LEFT+466,65,105,"动画模式" if animating else "摆放模式",toggle_mode,animating)
 	btn(x-97,65,84,"%d%% 适配"%round(stage.zoom*100),layout)
 	rect(Rect2(x,56,1,bottom-56),DARK)
 	x+=16
@@ -391,7 +402,8 @@ func drop_point(k):
 	for l in r.layers:
 		var j=l.ids.find(k)
 		if j>=0:
-			if l.ids.size()==1: l.origin=old-l.size/2-(l.local[j]-l.size/2).rotated(l.get('angle',0.0))
+			if l.ids.size()==1:
+				l.origin=old-l.size/2-(l.local[j]-l.size/2).rotated(l.get("angle",0.0)+deg_to_rad(l.get("turn",0.0)))*l.get("magnify",1.0)
 			l.ids.remove_at(j)
 			l.local.remove_at(j)
 		for i in l.ids.size():
@@ -435,7 +447,7 @@ func cycle():
 		return
 	remember()
 	l.variant=(l.variant+1)%l.assets.size()
-	if auto_key: record_property("variant")
+	if auto_key and animating: record_property("variant")
 	refresh()
 
 func fix(i):
@@ -454,6 +466,9 @@ func add_pin(p,id):
 		stage.active=id
 		refresh("该点已绑定在当前图层")
 		return
+	if l.ids.size()==1 and has_pose_transform(l):
+		refresh("此层已有旋转或缩放动画。请先清除对应轨道，或保留单锚点")
+		return
 	if id>=0: p=r.points[id].p
 	var local=stage.local_at(i,p)
 	if local==null:
@@ -461,6 +476,13 @@ func add_pin(p,id):
 		return
 	remember()
 	if id<0: id=r.point(p)
+	if l.ids.size()==1 and l.get("magnify",1.0)!=1.0:
+		var mag=l.magnify
+		l.size*=mag
+		l.local[0]*=mag
+		local*=mag
+		l.magnify=1.0
+		l.base_magnify=1.0
 	l.ids.append(id)
 	l.local.append(local)
 	stage.active=id
@@ -479,6 +501,12 @@ func _gui_input(e):
 		if dragging in ["pin","multi","image"] and not drag_started:
 			if m.distance_to(down_at)<2: return
 			remember()
+			if dragging=="image" and animating:
+				var l=r.layers[stage.selected]
+				stage.active=add_pivot(l)
+				grab_offset=r.points[stage.active].p-last_pos
+				dragging="pin"
+				channel="p"
 			drag_started=true
 		match dragging:
 			"box":
@@ -488,7 +516,7 @@ func _gui_input(e):
 				var delta=p-last_pos
 				for k in stage.multi: r.points[k].p+=delta
 				r.solve(-1,Vector2.ZERO)
-				if auto_key:
+				if auto_key and animating:
 					channel="pose"
 					record()
 				else: refresh()
@@ -498,7 +526,7 @@ func _gui_input(e):
 				stage.queue_redraw()
 			"pin":
 				r.solve(stage.active,p+grab_offset)
-				if auto_key:
+				if auto_key and animating:
 					if channel!="p": channel="pose"
 					record()
 				else: refresh()
@@ -593,6 +621,7 @@ func _gui_input(e):
 
 var grab_offset=Vector2.ZERO
 func scrub(x):
+	animating=true
 	playing=false
 	seek(round((x-133)*LAST/(size.x-176)))
 
@@ -723,7 +752,7 @@ func file_action(kind,path):
 		var l=r.layers[stage.selected]
 		l.assets.append(r.asset(img))
 		l.variant=l.assets.size()-1
-		if auto_key: record_property('variant')
+		if auto_key and animating: record_property('variant')
 		refresh("已添加贴图，按原图尺寸对齐")
 
 func export_frames(dir):
@@ -803,7 +832,7 @@ func layer_value(key,value,i):
 func change_opacity(t):
 	if t.is_valid_float():
 		layer_value("opacity",clampf(t.to_float()/100,0,1),stage.selected)
-		if auto_key: record_property("opacity")
+		if auto_key and animating: record_property("opacity")
 
 func focus_point(id):
 	stage.pins=true
@@ -1038,7 +1067,7 @@ func joint_dialog():
 				a.erase("axis")
 				a.erase("rail")
 			r.solve(-1,Vector2.ZERO)
-			if auto_key: record()
+			if auto_key and animating: record()
 			refresh("已应用关节约束"))
 var brush=32.0
 var mirror=false
@@ -1122,7 +1151,10 @@ func next_format():
 
 func subject() -> Variant:
 	if channel=="p" and stage.active>=0: return r.points[stage.active]
-	if channel in ["variant","opacity"] and stage.selected>=0: return r.layers[stage.selected]
+	if channel in r.Motion.LAYER_PROPERTIES and stage.selected>=0:
+		var l=r.layers[stage.selected]
+		if channel in ["turn","magnify"] and l.ids.size()>1: return null
+		return l
 	return null
 
 func key_times():
@@ -1135,7 +1167,7 @@ func record_property(prop):
 	record()
 
 func next_track():
-	var opts=["pose","p","variant","opacity"]
+	var opts=["pose","p","variant","opacity","turn","magnify"]
 	channel=opts[(opts.find(channel)+1)%opts.size()]
 	if subject()==null and channel!="pose":
 		if channel=="p" and stage.selected>=0: channel="variant"
@@ -1144,7 +1176,7 @@ func next_track():
 
 func track_name():
 	if subject()==null: return "全身姿势"
-	return {"p":"点 %d · 位置"%(stage.active+1),"variant":"贴图","opacity":"透明度"}[channel]
+	return {"p":"点 %d · 位置"%(stage.active+1),"variant":"贴图","opacity":"透明度","turn":"旋转","magnify":"缩放"}[channel]
 
 func curve_name():
 	if subject()==null: return "线性 · 全身"
@@ -1165,7 +1197,7 @@ func edit_curve():
 func copy_key():
 	if int(frame) not in key_times(): return
 	var obj=subject()
-	clipboard=["pose",r.pose()] if obj==null else [channel,obj.get(channel,1.0)]
+	clipboard=["pose",r.pose()] if obj==null else [channel,obj.get(channel,r.Motion.DEFAULTS[channel])]
 	refresh("已复制关键帧")
 
 func paste_key():
@@ -1315,14 +1347,14 @@ func save_skin(title):
 
 func apply_skin(title):
 	remember()
-	if auto_key: ensure_record_base()
+	if auto_key and animating: ensure_record_base()
 	var t=int(round(frame))
 	for i in r.layers.size():
 		var l=r.layers[i]
 		if not l.get("skins",{}).has(title): continue
 		var old=l.variant
 		l.variant=l.skins[title]
-		if auto_key:
+		if auto_key and animating:
 			var track=r.Motion.track(l,r.current,"variant",true)
 			if t>0 and track.is_empty(): r.Motion.put(track,0,old,"step")
 			r.Motion.put(track,t,l.variant,"step")
@@ -1369,3 +1401,35 @@ func compare():
 	await RenderingServer.frame_post_draw
 	var err=vp.get_texture().get_image().save_png("res://.local/godot.png")
 	get_tree().quit(err)
+func has_pose_transform(l):
+	for tracks in l.get("tracks",{}).values():
+		for prop in ["turn","magnify"]:
+			if not tracks.get(prop,[]).is_empty(): return true
+	return false
+
+func add_pivot(l):
+	var id=r.point(l.origin+l.size*0.5)
+	l.ids.append(id)
+	l.local.append(l.size*0.5)
+	fit_keys()
+	ensure_record_base()
+	return id
+
+func toggle_mode():
+	playing=false
+	animating=not animating
+	tool=0
+	stage.pins=true
+	refresh("动画模式 · 拖动未绑定图片会自动创建中心点" if animating else "摆放模式 · 拖动调整图片位置，按 A 绑定锚点")
+
+func change_numeric(text,prop):
+	if stage.selected<0 or not text.is_valid_float(): return
+	var l=r.layers[stage.selected]
+	if l.get("locked",false) or l.ids.size()>1: return
+	var value=text.to_float()
+	if prop=="magnify": value=clampf(value/100.0,0.01,100)
+	remember()
+	l[prop]=value
+	channel=prop
+	if auto_key and animating: record()
+	else: refresh()

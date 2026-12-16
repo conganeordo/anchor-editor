@@ -95,7 +95,8 @@ func sample(t):
 		var track=Motion.track(points[i],current,"p")
 		if not track.is_empty(): targets[i]=Motion.sample(track,t)
 	for l in layers:
-		if l.has("base_opacity"): l.opacity=l.base_opacity
+		for prop in ["opacity","turn","magnify"]:
+			if l.has("base_"+prop): l[prop]=l["base_"+prop]
 		var tracks=l.get("tracks",{}).get(current,{})
 		for prop in tracks:
 			if not tracks[prop].is_empty(): l[prop]=Motion.sample(tracks[prop],t)
@@ -241,8 +242,11 @@ func project(pairs,iterations,held={}):
 
 # Weighted least-squares rotation, with a local centroid for flexible layers.
 func warp(l,x):
-	if l.ids.is_empty(): return l.origin+l.size*0.5+(x-l.size*0.5).rotated(l.get("angle",0.0))
-	if l.ids.size()==1: return points[l.ids[0]].p+(x-l.local[0]).rotated(l.get("angle",0.0))
+	if l.ids.size()<=1:
+		var anchor=l.origin+l.size*0.5 if l.ids.is_empty() else points[l.ids[0]].p
+		var local_center=l.size*0.5 if l.ids.is_empty() else l.local[0]
+		var radians=l.get("angle",0.0)+deg_to_rad(l.get("turn",0.0))
+		return anchor+(x-local_center).rotated(radians)*l.get("magnify",1.0)
 	var src=Vector2.ZERO
 	var dst=Vector2.ZERO
 	var sum=0.0

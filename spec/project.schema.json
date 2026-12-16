@@ -556,6 +556,90 @@
                   ]
                 },
                 "minItems": 0
+              },
+              "turn": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "t": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "value": {
+                      "type": "number"
+                    },
+                    "curve": {
+                      "oneOf": [
+                        {
+                          "enum": [
+                            "linear",
+                            "step"
+                          ]
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          },
+                          "minItems": 2,
+                          "maxItems": 2
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "t",
+                    "value",
+                    "curve"
+                  ]
+                },
+                "minItems": 0
+              },
+              "magnify": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "t": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "value": {
+                      "type": "number",
+                      "minimum": 0.01,
+                      "maximum": 100
+                    },
+                    "curve": {
+                      "oneOf": [
+                        {
+                          "enum": [
+                            "linear",
+                            "step"
+                          ]
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          },
+                          "minItems": 2,
+                          "maxItems": 2
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "t",
+                    "value",
+                    "curve"
+                  ]
+                },
+                "minItems": 0
               }
             },
             "required": [],
@@ -605,6 +689,22 @@
             ]
           },
           "minItems": 0
+        },
+        "base_turn": {
+          "type": "number"
+        },
+        "turn": {
+          "type": "number"
+        },
+        "base_magnify": {
+          "type": "number",
+          "minimum": 0.01,
+          "maximum": 100
+        },
+        "magnify": {
+          "type": "number",
+          "minimum": 0.01,
+          "maximum": 100
         }
       },
       "required": [

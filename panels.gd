@@ -195,6 +195,9 @@ func build_inspector():
 		button(h,"贴图 %d/%d"%[l.variant+1,l.assets.size()],e.cycle)
 		button(h,"＋ 添加贴图",e.browse.bind("variant"))
 		button(inspector,"精确变换  ·  位置 / 缩放 / 旋转",e.transform_dialog)
+		if l.ids.size()<=1:
+			field("旋转 °",snappedf(l.get("turn",0.0),0.01),e.change_numeric.bind("turn"))
+			field("缩放 %",snappedf(l.get("magnify",1.0)*100,0.01),e.change_numeric.bind("magnify"))
 		field("透明度 %",roundi(l.get("opacity",1.0)*100),e.change_opacity)
 		h=row()
 		for idx in 3: button(h,["绑定","网格","效果"][idx],show_tab.bind(idx),tab==idx)
