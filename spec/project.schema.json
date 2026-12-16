@@ -186,6 +186,53 @@
             "p",
             "v"
           ]
+        },
+        "render": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 16,
+              "maximum": 8192
+            },
+            "height": {
+              "type": "integer",
+              "minimum": 16,
+              "maximum": 8192
+            },
+            "view_height": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 1000000
+            },
+            "start": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "until": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "audio": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "x",
+            "y",
+            "width",
+            "height",
+            "view_height",
+            "start",
+            "until",
+            "audio"
+          ]
         }
       },
       "required": [

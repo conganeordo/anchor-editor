@@ -223,9 +223,12 @@ func run():
 
 func export_by_ui(fmt):
 	var w=editor.size.x
-	for j in 8:
-		if editor.output_format==fmt: break
-		await click(Vector2(w-320,24))
+	await click(Vector2(w-385,24))
+	var menu=editor.get_node_or_null("OutputFormats")
+	if menu:
+		menu.id_pressed.emit(["png","gif","webp","mp4","motion"].find(fmt))
+		menu.hide()
+		await settle()
 	expect(editor.output_format==fmt,"format "+fmt)
 	await click(Vector2(w-200,26))
 	var d=file_dialog()

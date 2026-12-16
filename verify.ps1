@@ -29,6 +29,13 @@ $workflow
 if ($LASTEXITCODE -or ($workflow -match 'ERROR:|^FAIL ') -or !($workflow -match 'PASS lamp input workflow')) {
     throw "Graphical workflow regression"
 }
+$exports = & $Godot --audio-driver Dummy --path . --quit-after 2500 --script res://tests/export.gd 2>&1
+$exports
+if ($LASTEXITCODE -or ($exports -match 'ERROR:|^FAIL ') -or !($exports -match 'PASS range')) {
+    throw "Range export regression"
+}
+& $Python tools/check_exports.py
+Confirm-AnchorResult
 & $Godot --headless --path . --script tests/playback.gd
 Confirm-AnchorResult
 & $Godot --headless --path . --script bench.gd

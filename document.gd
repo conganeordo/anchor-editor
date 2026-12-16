@@ -25,6 +25,7 @@ static func encode(r):
 		var item={"title":c.title,"length":c.length,"fps":c.fps,"events":c.events.duplicate(true),"frames":[]}
 		if c.has('guide'): item.guide=c.guide
 		if c.has('rest'): item.rest=c.rest.duplicate(true)
+		if c.has('render'): item.render=c.render.duplicate()
 		for f in c.keys:
 			item.frames.append({"frame":f,"pose":c.keys[f].duplicate(true)})
 		data.clips.append(item)
@@ -97,6 +98,9 @@ static func decode(content):
 		r.current=c.title
 		r.clips[r.current]=r.Motion.clip(c.title,c.length,c.fps)
 		r.clips[r.current].events=c.events
+		if c.has("render"):
+			if preload("res://render_settings.gd").validate(c.render,c.length)!="": return null
+			r.clips[r.current].render=c.render
 		if c.has("guide"):
 			if not c.guide is String: return null
 			r.clips[r.current].guide=c.guide

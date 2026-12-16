@@ -10,6 +10,7 @@ var pins=true
 var geo=[]
 var ghosts=[]
 var clean=false
+var camera_frame=Rect2()
 var bg=0
 var multi=[]
 var box=Rect2()
@@ -81,6 +82,11 @@ func _draw():
 		var texture=l.assets[l.variant].tex
 		RenderingServer.canvas_item_add_triangle_array(get_canvas_item(),rig.triangles(l),geo[i],PackedColorArray([Color(1,1,1,l.get('opacity',1.0)) ]),rig.uvs(l),PackedInt32Array(),PackedFloat32Array(),texture.get_rid())
 	if clean: return
+	if camera_frame.has_area():
+		draw_rect(camera_frame,Color(0.40,0.76,1.0,0.88),false,1.5/zoom)
+		for v in [Vector2.ZERO,Vector2.RIGHT,Vector2.DOWN,Vector2.ONE]:
+			var corner=camera_frame.position+v*camera_frame.size
+			draw_rect(Rect2(corner-Vector2.ONE*3/zoom,Vector2.ONE*6/zoom),Color("81dfff"))
 	if mesh and selected>=0:
 		var v=geo[selected]
 		var l=rig.layers[selected]

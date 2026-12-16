@@ -26,16 +26,21 @@ static func sample(r,t):
 		frame.append({"xy":Marshalls.raw_to_base64(bytes),"variant":l.variant,"opacity":l.get("opacity",1.0)})
 	return frame
 
-static func start(r,path):
+static func start(r,path,first=0,count=-1):
 	var f=FileAccess.open(path+".tmp",FileAccess.WRITE)
 	if not f: return null
 	var data=header(r)
+	if count<0: count=r.duration
+	data.events=[]
+	for ev in r.clips[r.current].events:
+		if ev.t>=first and ev.t<=first+count:
+			data.events.append({"t":ev.t-first,"name":ev.name})
 	data.erase("frames")
 	f.store_string(JSON.stringify(data).trim_suffix("}")+', "frames":[')
 	return f
 
-static func append(f,r,t):
-	if t: f.store_string(",")
+static func append(f,r,t,first=0):
+	if t>first: f.store_string(",")
 	f.store_string(JSON.stringify(sample(r,t)))
 	return f.get_error()==OK
 

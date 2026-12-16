@@ -13,6 +13,10 @@ MIT。采用 UTF-8 JSON，数组零基索引，坐标原点在角色中心，x �
 - 对象的 tracks 以片段名为键，内层按属性名映射到时间严格递增的数组。锚点 p、图层 opacity、turn（角度制旋转）、magnify（正倍率）和 variant 的样本有 t、value、curve。curve 为 linear、step 或两个纵向控制值 [a,b]，归一化时间 u 的插值因子为 3(1−u)²ua + 3(1−u)u²b + u³。也接受四元组 [x1,y1,x2,y2]。将时间映射到以 (0,0)、(x1,y1)、(x2,y2)、(1,1) 为控制点的三次曲线，在 x 轴反求参数后获取 y。控制值归一化为 0 到 1。variant 必须阶跃。先采样全身，再覆盖属性，若位置改变再次投影约束。求解时先保持独立轨道目标点，让邻点调整位置，再放开目标以消除约束冲突。不可达的目标仍会受到距离、关节和其他点影响。
 - rig.gd 与 limb_solver.gd 是参考求解器。固定基点、单中间关节和叶端点组成的两段支链用余弦定理求精确目标，取合法弯曲区间内距离目标最近且延续原来弯曲方向的解。闭环和其他网络使用迭代投影。局部加权旋转拟合以静止图层为输入。对仅仿射变换的层只发出四个顶点。默认可变形网格为 22×22 单元。效果按堆栈顺序执行，最后混合刚性和柔性结果并按需检查翻转。
 
+### 可选的导出构图
+
+每片段可保存 render 字段。width 和 height 为输出像素，中心 (x,y) 和 view_height 使用世界空间单位。可视宽度为 view_height × width / height。范围为 [start, until)，until=0 代表片段末尾。audio 表示 MP4 是否嵌入参考音轨。烘焙动作只裁切时间范围，不裁切世界空间。文档读取器验证尺寸、总像素和范围。FFmpeg 进程在完成后通过 [Godot OS API](https://docs.godotengine.org/en/stable/classes/class_os.html#class-os-method-get-process-exit-code) 检查退出状态。
+
 ## 烘焙动作 .motion.json
 
 [JSON Schema · anchor_motion=1](spec/motion.schema.json)。单片段，无项目依赖。name 是片段名，fps 为帧率，帧数取 frames 数组长度。events 与工程同义。layers 只包含可见图层，顺序为画家顺序。

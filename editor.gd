@@ -50,6 +50,10 @@ var dialog_open=false
 var auto_key=true
 var animating=true
 var exporting=false
+var show_camera=false
+var last_folder=""
+var current_job
+const RenderSettings=preload("res://render_settings.gd")
 
 func _ready():
 	font.font_names=["Microsoft YaHei UI","Microsoft YaHei","Noto Sans CJK SC","Segoe UI"]
@@ -116,6 +120,7 @@ func refresh(msg=""):
 	r.cursor=frame
 	if msg!="": message=msg
 	stage.rig=r
+	stage.camera_frame=RenderSettings.bounds(RenderSettings.get_for(r)) if show_camera else Rect2()
 	stage.refresh()
 	queue_redraw()
 
@@ -286,8 +291,9 @@ func _draw():
 	btn(430,12,75,"保存 *" if dirty else "保存",save_project)
 	btn(522,12,64,"撤销",func(): back(history,future))
 	btn(593,12,64,"重做",func(): back(future,history))
-	btn(w-365,12,91,output_format.to_upper()+" ▾",next_format)
-	btn(w-266,12,129,"导出动画",func(): browse("sequence"))
+	btn(w-423,12,91,output_format.to_upper()+" ▾",format_menu)
+	btn(w-325,12,80,"导出设置",export_dialog)
+	btn(w-238,12,104,"导出动画",func(): browse("sequence"))
 	btn(w-127,12,111,"＋ 导入图片",func(): browse("import"),true)
 	btn(668,12,80,"另存为",func(): browse("save"))
 	btn(756,12,110,"参考音频 ●" if r.clips[r.current].has("guide") else "＋ 参考音频",func(): browse("audio"))
@@ -693,6 +699,7 @@ func browse(kind):
 	d.popup_centered_ratio(0.7)
 
 func close_dialog(d):
+	d.hide()
 	d.queue_free()
 	dialog_open=false
 
@@ -731,62 +738,71 @@ func file_action(kind,path):
 		if auto_key and animating: record_property('variant')
 		refresh("已添加贴图，按原图尺寸对齐")
 
+func export_dialog():
+	playing=false
+	dialog_open=true
+	var dialog=preload("res://export_dialog.gd").new()
+	add_child(dialog)
+	dialog.init(self)
+	dialog.popup_centered(Vector2i(575,420))
+
+func format_menu():
+	var menu=PopupMenu.new()
+	menu.name="OutputFormats"
+	add_child(menu)
+	var formats=["png","gif","webp","mp4","motion"]
+	var labels=["PNG · 透明序列","GIF · 循环动图","WebP · 动图","MP4 · 视频","Motion · 独立动作包"]
+	for i in formats.size():
+		menu.add_radio_check_item(labels[i],i)
+		menu.set_item_checked(i,output_format==formats[i])
+	menu.id_pressed.connect(func(i):
+		output_format=formats[i]
+		queue_redraw())
+	menu.popup_hide.connect(menu.queue_free)
+	menu.position=Vector2i(get_screen_transform()*Vector2(size.x-423,46))
+	menu.popup()
+
 func export_frames(dir):
+	if exporting: return
+	playing=false
 	exporting=true
-	var folder=dir.path_join("Anchor_"+str(int(Time.get_unix_time_from_system())))
-	if DirAccess.make_dir_absolute(folder)!=OK:
-		exporting=false
-		refresh("无法新建输出目录")
-		return
-	if output_format=="motion":
-		await bake_clip(folder.path_join("clip.motion.json"))
-		return
-	var vp=SubViewport.new()
-	vp.size=Vector2i(1024,1024)
-	vp.transparent_bg=true
-	vp.render_target_update_mode=SubViewport.UPDATE_ALWAYS
-	add_child(vp)
-	var output=Stage.new()
-	vp.add_child(output)
-	output.size=Vector2(1024,1024)
-	output.zoom=stage.zoom*1024/stage.size.y
-	output.pan=stage.pan*1024/stage.size.y
-	output.clean=true
-	output.rig=r
-	var before=r.pose()
-	var start_frame=frame
-	var ok=true
-	for i in LAST:
-		r.sample(i)
-		message="正在导出 %d / %d"%[i+1,LAST]
-		queue_redraw()
-		output.refresh()
-		await RenderingServer.frame_post_draw
-		var img=vp.get_texture().get_image()
-		if img==null or img.save_png(folder.path_join("%04d.png"%i))!=OK:
-			ok=false
-			break
-	vp.queue_free()
-	r.sample(start_frame)
-	r.restore(before)
-	r.cursor=frame
+	current_job=preload("res://render_job.gd").new(r,output_format,RenderSettings.get_for(r))
+	var overlay=AcceptDialog.new()
+	overlay.title="导出 "+output_format.to_upper()
+	overlay.ok_button_text="停止导出"
+	overlay.dialog_hide_on_ok=false
+	add_child(overlay)
+	overlay.confirmed.connect(cancel_export)
+	overlay.canceled.connect(cancel_export)
+	var box=VBoxContainer.new()
+	overlay.add_child(box)
+	var label=Label.new()
+	box.add_child(label)
+	var bar=ProgressBar.new()
+	bar.max_value=1
+	bar.step=0.001
+	box.add_child(bar)
+	current_job.progress.connect(func(content,fraction):
+		label.text=content
+		bar.value=fraction)
+	overlay.popup_centered(Vector2i(424,146))
+	var success=await current_job.run(self,dir)
+	last_folder=current_job.folder
+	var result=""
+	if current_job.cancelled:
+		result="已停止导出，保留已写入的文件 "+last_folder
+	elif success:
+		result="已导出 %d 帧到 "%current_job.completed+current_job.path
+	else:
+		result=current_job.problem+" "+last_folder
+	overlay.hide()
+	overlay.queue_free()
 	exporting=false
-	if ok and output_format!="png":
-		var target=folder.path_join("animation."+output_format)
-		var args=["-loglevel","error","-framerate",str(r.fps),"-i",folder.path_join("%04d.png")]
-		if output_format=="gif": args+=["-filter_complex","split[p][q];[p]palettegen[g];[q][g]paletteuse","-loop","0"]
-		if output_format=="webp": args+=["-c:v","libwebp_anim","-loop","0"]
-		if output_format=="mp4": args+=["-pix_fmt","yuv420p","-c:v","libx264"]
-		var worker=Thread.new()
-		exporting=true
-		worker.start(func(): return OS.execute("ffmpeg",args+[target]))
-		while worker.is_alive(): await get_tree().create_timer(0.25).timeout
-		var code=worker.wait_to_finish()
-		exporting=false
-		if code!=0 or not FileAccess.file_exists(target):
-			refresh("FFmpeg 转码失败，PNG 已保留在 "+folder)
-			return
-	refresh("已导出 %d 帧到 "%LAST+folder if ok else "导出失败，请检查目录")
+	current_job=null
+	refresh(result)
+
+func cancel_export():
+	if current_job: current_job.cancel()
 
 func _notification(what):
 	if what==NOTIFICATION_WM_CLOSE_REQUEST:
@@ -1120,11 +1136,6 @@ func map_track(a,fn):
 	for tracks in a.get("tracks",{}).values():
 		for k in tracks.get("p",[]): k.value=fn.call(k.value)
 
-func next_format():
-	var formats=["png","gif","webp","mp4","motion"]
-	output_format=formats[(formats.find(output_format)+1)%formats.size()]
-	queue_redraw()
-
 func subject() -> Variant:
 	if channel=="p" and stage.active>=0: return r.points[stage.active]
 	if channel in r.Motion.LAYER_PROPERTIES and stage.selected>=0:
@@ -1230,6 +1241,10 @@ func clip_settings():
 			for arr in obj.get("tracks",{}).get(r.current,{}).values():
 				for k in arr: times.append(k.t)
 		for ev in r.clips[r.current].events: times.append(ev.t)
+		var config=RenderSettings.get_for(r)
+		if RenderSettings.validate(config,length)!="":
+			refresh("导出范围超出新片段，请先在导出设置中点整个片段")
+			return
 		if not times.is_empty() and times.max()>length:
 			refresh("请先删除超出新时长的关键帧或事件")
 			return
@@ -1352,29 +1367,6 @@ func apply_skin(title):
 			r.Motion.put(track,t,l.variant,"step")
 	channel="variant"
 	refresh("已应用套装 "+title)
-func bake_clip(path):
-	var bake=preload("res://bake.gd")
-	var f=bake.start(r,path)
-	if not f:
-		refresh("无法创建动作文件")
-		exporting=false
-		return
-	var before=r.pose()
-	var ok=true
-	for i in LAST:
-		if not bake.append(f,r,i):
-			ok=false
-			break
-		if i%8==0:
-			message="烘焙网格 %d / %d"%[i+1,LAST]
-			queue_redraw()
-			await get_tree().process_frame
-	if ok: ok=bake.finish(f,path)
-	else: f.close()
-	r.sample(frame)
-	r.restore(before)
-	exporting=false
-	refresh("已导出 "+path if ok else "烘焙失败，请检查磁盘空间")
 func compare():
 	var vp=SubViewport.new()
 	vp.size=Vector2i(1024,1024)
