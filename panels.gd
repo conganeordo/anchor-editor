@@ -207,6 +207,7 @@ func build_inspector():
 		button(h,"命名",e.edit_name.bind("point"))
 		button(h,"已固定" if a.fixed else "固定",e.fix.bind(id),a.fixed)
 		button(h,"删除",e.remove_point)
+		button(inspector,"关节角度 / 方向 / 权重 / 滑轨",e.joint_dialog)
 	heading("超出可达范围")
 	var h=row()
 	for j in 3: button(h,["限制","联动","拉伸"][j],e.set_mode.bind(j),e.r.mode==j)

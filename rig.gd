@@ -76,7 +76,7 @@ func solve(id,target):
 	if id>=0 and points[id].fixed: return
 	var pairs=edges()
 	if id<0:
-		if mode!=2: project(pairs,32)
+		project([] if mode==2 else pairs,48)
 		return
 	# A perfectly straight chain needs a small, deterministic bend direction.
 	for e in pairs:
@@ -94,7 +94,9 @@ func solve(id,target):
 				points[mid].p+=axis.normalized().orthogonal()*minf(2.0,f[2]*0.1)
 	points[id].p=target
 	project(pairs,32,id)
-	if mode==2: return
+	if mode==2:
+		project([],8)
+		return
 	project(pairs,32)
 	if mode==1 and target.distance_to(points[id].p)>1.5:
 		var connected={id:true}
@@ -106,24 +108,70 @@ func solve(id,target):
 					connected[e[1]]=true
 			if connected.size()==count: break
 		var offset=target-points[id].p
-		for i in connected: points[i].p+=offset
+		for i in connected:
+			points[i].p+=offset
+			if points[i].has("rail"): points[i].rail+=offset
+
+func neighbors(id):
+	var ids=[]
+	for pair in edges():
+		if id in [pair[0],pair[1]]:
+			var other=pair[0] if pair[1]==id else pair[1]
+			if other not in ids: ids.append(other)
+	return ids
 
 func project(pairs,iterations,held=-1):
+	var mobility=[]
+	var joints=[]
+	for i in points.size():
+		var a=points[i]
+		mobility.append(0.0 if a.fixed or i==held else 1.0/a.get("mass",1.0))
+		if a.has("hinge") or a.has("rail"): joints.append(i)
 	for step in iterations:
 		var error=0.0
 		for e in pairs:
 			var a=points[e[0]]
 			var b=points[e[1]]
-			var move_a=not a.fixed and held!=e[0]
-			var move_b=not b.fixed and held!=e[1]
-			if not move_a and not move_b: continue
+			var wa=mobility[e[0]]
+			var wb=mobility[e[1]]
+			if wa+wb==0: continue
 			var d=b.p-a.p
 			var diff=d.length()-e[2]
 			error=maxf(error,absf(diff))
 			var dir=d.normalized() if d.length()>0.0001 else Vector2.DOWN
-			var corr=dir*diff*(0.5 if move_a and move_b else 1.0)
-			if move_a: a.p+=corr
-			if move_b: b.p-=corr
+			var corr=dir*diff/(wa+wb)
+			a.p+=corr*wa
+			b.p-=corr*wb
+		for i in joints:
+			var m=points[i]
+			if m.has("hinge"):
+				var h=m.hinge
+				var a=points[h[0]]
+				var b=points[h[1]]
+				var left=m.p-a.p
+				var right=b.p-m.p
+				if minf(left.length_squared(),right.length_squared())>0.00001:
+					var angle=rad_to_deg(left.angle_to(right))
+					var diff=deg_to_rad(clampf(angle,h[2],h[3])-angle)
+					if absf(diff)>0.000001:
+						error=maxf(error,absf(diff)*right.length())
+						var wa=mobility[h[0]]
+						var wb=mobility[h[1]]
+						if wa+wb>0:
+							a.p=m.p-left.rotated(-diff*wa/(wa+wb))
+							b.p=m.p+right.rotated(diff*wb/(wa+wb))
+						elif mobility[i]>0:
+							var chord=b.p-a.p
+							if chord.length()>0.001:
+								var middle=(a.p+b.p)*0.5
+								var half_angle=clampf(angle,h[2],h[3])*PI/360
+								m.p=middle+chord.orthogonal()*0.5*tan(half_angle)
+			if m.has("rail") and not m.fixed:
+				var axis=Vector2.from_angle(deg_to_rad(m.axis))
+				var shift=m.p-m.rail
+				var move=axis*axis.dot(shift)-shift
+				m.p+=move
+				error=maxf(error,move.length())
 		if error<0.001: break
 
 # Weighted least-squares rotation, with a local centroid for flexible layers.
@@ -136,6 +184,7 @@ func warp(l,x):
 	var w=[]
 	for j in l.ids.size():
 		var weight=1.0/maxf(0.00001,x.distance_squared_to(l.local[j])) if l.soft else 1.0
+		weight*=points[l.ids[j]].get('influence',1.0)
 		w.append(weight)
 		src+=l.local[j]*weight
 		dst+=points[l.ids[j]].p*weight

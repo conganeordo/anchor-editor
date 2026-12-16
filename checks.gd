@@ -92,5 +92,27 @@ static func run(e):
 	if e.r.layers.size()!=2 or not is_equal_approx(e.r.layers[1].opacity,0.33): return false
 	if e.r.layers[0].ids[0]==e.r.layers[1].ids[0]: return false
 	print("PASS layer isolation, transforms, recovery")
+	var chain=e.Rig.new()
+	for j in 3: chain.point(Vector2(0,50*j),j==0)
+	chain.layer("chain",img,Vector2.ZERO,[0,1,2],true)
+	chain.points[1].hinge=[0,2,-55,-5]
+	chain.solve(2,Vector2(50,5))
+	var p=chain.pose().p
+	var angle=rad_to_deg((p[1]-p[0]).angle_to(p[2]-p[1]))
+	print("angle ",angle)
+	if angle < -55.01 or angle > -4.99 or p[0]!=Vector2.ZERO: return false
+	if absf(p[2].distance_to(p[1])-50)>0.1: return false
+	var slider=chain.point(Vector2(20,40))
+	chain.points[slider].rail=Vector2(20,40)
+	chain.points[slider].axis=0
+	chain.solve(slider,Vector2(72,90))
+	if not chain.points[slider].p.is_equal_approx(Vector2(72,40)): return false
+	var loop=e.Rig.new()
+	for corner in [Vector2.ZERO,Vector2(40,0),Vector2(40,40),Vector2(0,40)]: loop.point(corner,corner==Vector2.ZERO)
+	for j in 4: loop.layer("side",img,Vector2.ZERO,[j,(j+1)%4])
+	loop.solve(2,Vector2(50,29))
+	for pair in loop.edges():
+		if absf(loop.points[pair[0]].p.distance_to(loop.points[pair[1]].p)-40)>0.05: return false
+	print("PASS joint angle, rail and closed loop")
 	e.browse("import")
 	return true

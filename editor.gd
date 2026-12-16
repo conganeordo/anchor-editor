@@ -186,7 +186,7 @@ func _draw():
 	draw_circle(Vector2(30,27),12,MINT,false,3,true)
 	draw_circle(Vector2(30,27),4,MINT)
 	label_at(53,35,"ANCHOR",LIGHT,21)
-	label_at(154,34,"0.2",MUTED,13)
+	label_at(154,34,"0.3",MUTED,13)
 	btn(223,12,62,"空白",func(): reset_doc(Rig.new()))
 	btn(292,12,62,"示例",func(): reset_doc(Demo.make()))
 	btn(361,12,62,"打开",func(): browse("open"))
@@ -232,7 +232,7 @@ func _draw():
 	draw_line(Vector2(timeline_x(frame),bottom+51),Vector2(timeline_x(frame),bottom+115),Color("ff965c"),2)
 	rect(Rect2(0,h-33,w,33),DARK)
 	label_at(17,h-11,message,MINT,13,w-260)
-	label_at(w-211,h-11,"兼容模式   /   ANCHOR  0.2",MUTED,12)
+	label_at(w-211,h-11,"兼容模式   /   ANCHOR  0.3",MUTED,12)
 
 func timeline_x(t):
 	return 133+(size.x-176)*t/LAST
@@ -295,6 +295,12 @@ func remove_layer():
 func drop_point(k):
 	var old=r.points[k].p
 	r.points.remove_at(k)
+	for a in r.points:
+		if not a.has("hinge"): continue
+		if k==a.hinge[0] or k==a.hinge[1]: a.erase("hinge")
+		else:
+			for i in 2:
+				if a.hinge[i]>k: a.hinge[i]-=1
 	for s in r.keys.values(): s.p.remove_at(k)
 	for l in r.layers:
 		var j=l.ids.find(k)
@@ -708,6 +714,8 @@ func duplicate_layer():
 		var k=l.ids[j]
 		var a=r.points[k].duplicate(true)
 		a.p+=Vector2(16,16)
+		if a.has("rail"): a.rail+=Vector2(16,16)
+		a.erase("hinge")
 		l.ids[j]=r.points.size()
 		r.points.append(a)
 		for s in r.keys.values(): s.p.append(s.p[k]+Vector2(16,16))
@@ -740,6 +748,9 @@ func transform_island(delta,factor,angle):
 	remember()
 	var transform_pos=func(p): return center+delta+(p-center).rotated(angle)*factor
 	for k in ids:
+		if r.points[k].has("rail"):
+			r.points[k].rail=transform_pos.call(r.points[k].rail)
+			r.points[k].axis+=rad_to_deg(angle)
 		r.points[k].p=transform_pos.call(r.points[k].p)
 		for s in r.keys.values(): s.p[k]=transform_pos.call(s.p[k])
 	for j in group:
@@ -769,3 +780,37 @@ func recover():
 		return
 	file_action("open","user://recovery.json")
 	dirty=true
+func joint_dialog():
+	var i=stage.active
+	var a=r.points[i]
+	var ns=r.neighbors(i)
+	var h=a.get("hinge",[ns[0] if ns.size()>0 else -1,ns[1] if ns.size()>1 else -1,-180,180])
+	form("锚点 %d · 直线为 0°，顺时针为正"%(i+1),{
+		"起点编号":h[0]+1,"终点编号":h[1]+1,"最小角 °":h[2],"最大角 °":h[3],
+		"质量 0.01–100":a.get("mass",1),"影响权重 0.01–100":a.get("influence",1),
+		"滑轨角度 °（留空禁用）":a.get("axis","")},func(v):
+			if not v.slice(0,6).all(func(t): return t.is_valid_float()) or (v[6]!="" and not v[6].is_valid_float()):
+				refresh("参数需为数字")
+				return
+			var start=v[0].to_int()-1
+			var end=v[1].to_int()-1
+			var lo=clampf(v[2].to_float(),-180,180)
+			var hi=clampf(v[3].to_float(),-180,180)
+			var limited=lo>-180 or hi<180
+			if limited and (start not in ns or end not in ns or start==end or lo>hi):
+				refresh("请指定两个不同的相邻锚点，编号可选 "+str(ns.map(func(k):return k+1)))
+				return
+			remember()
+			a.mass=clampf(v[4].to_float(),0.01,100)
+			a.influence=clampf(v[5].to_float(),0.01,100)
+			if limited: a.hinge=[start,end,lo,hi]
+			else: a.erase("hinge")
+			if v[6]!="":
+				a.axis=v[6].to_float()
+				a.rail=a.p
+			else:
+				a.erase("axis")
+				a.erase("rail")
+			r.solve(-1,Vector2.ZERO)
+			if auto_key: record()
+			refresh("已应用关节约束"))

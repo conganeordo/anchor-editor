@@ -37,6 +37,15 @@ static func decode(content):
 	for a in d.points:
 		if not a is Dictionary or not a.get("p") is Vector2 or not a.get("fixed") is bool: return null
 		if not a.get('title','') is String: return null
+		for field in ["mass","influence"]:
+			if typeof(a.get(field,1)) not in [TYPE_FLOAT,TYPE_INT] or a.get(field,1)<0.01 or a.get(field,1)>100: return null
+		if a.has("rail") and (not a.rail is Vector2 or typeof(a.get("axis")) not in [TYPE_FLOAT,TYPE_INT]): return null
+		if a.has("hinge"):
+			var h=a.hinge
+			if not h is Array or h.size()!=4: return null
+			for i in 2:
+				if not h[i] is int or h[i]<0 or h[i]>=d.points.size() or typeof(h[i+2]) not in [TYPE_FLOAT,TYPE_INT]: return null
+			if h[2]>h[3] or h[2]<-180 or h[3]>180: return null
 		r.points.append(a)
 	for l in d.layers:
 		if not l is Dictionary or not l.get("title") is String or not l.get("size") is Vector2 or not l.get("origin") is Vector2: return null
