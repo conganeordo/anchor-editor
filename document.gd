@@ -19,21 +19,28 @@ static func encode(r):
 	data.cursor=r.cursor
 	for l in data.layers:
 		for i in l.assets.size(): l.assets[i]=l.assets[i].png
-	for f in r.keys:
-		data.frames.append({"frame":f,"pose":r.keys[f].duplicate(true)})
+	data.current=r.current
+	data.clips=[]
+	for c in r.clips.values():
+		var item={"title":c.title,"length":c.length,"fps":c.fps,"events":c.events.duplicate(true),"frames":[]}
+		for f in c.keys:
+			item.frames.append({"frame":f,"pose":c.keys[f].duplicate(true)})
+		data.clips.append(item)
+	data.erase("frames")
+	data.anchor=2
 	return JSON.stringify(map_values(data,true), "\t")
 
 static func decode(content):
 	var raw=JSON.parse_string(content)
 	if not raw is Dictionary: return null
 	var d=map_values(raw,false)
-	if not d is Dictionary or d.get("anchor")!=1: return null
-	if not d.get("points") is Array or not d.get("layers") is Array or not d.get("frames") is Array: return null
+	if not d is Dictionary or d.get("anchor") not in [1,2]: return null
+	if not d.get("points") is Array or not d.get("layers") is Array: return null
 	var r=preload("res://rig.gd").new()
 	if not d.get("mode") in [0,1,2]: return null
 	r.mode=int(d.mode)
 	if typeof(d.get("cursor",0)) not in [TYPE_FLOAT,TYPE_INT]: return null
-	r.cursor=clampf(d.get("cursor",0),0,48)
+	r.cursor=d.get("cursor",0)
 	for a in d.points:
 		if not a is Dictionary or not a.get("p") is Vector2 or not a.get("fixed") is bool: return null
 		if not a.get('title','') is String: return null
@@ -50,6 +57,7 @@ static func decode(content):
 	for l in d.layers:
 		if not l is Dictionary or not l.get("title") is String or not l.get("size") is Vector2 or not l.get("origin") is Vector2: return null
 		if not l.get("locked",false) is bool or not l.get("group","") is String: return null
+		if typeof(l.get("base_opacity",1)) not in [TYPE_FLOAT,TYPE_INT]: return null
 		if typeof(l.get("opacity",1)) not in [TYPE_FLOAT,TYPE_INT]: return null
 		if not l.get("visible") is bool or not l.get("soft") is bool: return null
 		if not l.get("wind",false) is bool or l.size.x<=0 or l.size.y<=0: return null
@@ -65,9 +73,32 @@ static func decode(content):
 			l.assets[i]=r.asset(img)
 		if not r.MeshTools.valid(l) or not l.get('protect',false) is bool: return null
 		r.layers.append(l)
-	for k in d.frames:
+	var list=d.get("clips",[{"title":"主动画","length":48,"fps":24,"events":[],"frames":d.get("frames")}])
+	if not list is Array or list.is_empty(): return null
+	r.clips.clear()
+	for c in list:
+		if not c is Dictionary or not c.get("title") is String or c.title.is_empty() or r.clips.has(c.title): return null
+		if not c.get("length") is int or c.length<=0 or c.length>1000000 or not c.get("fps") is int or c.fps<1 or c.fps>240: return null
+		if not c.get("frames") is Array or not c.get("events") is Array: return null
+		for event in c.events:
+			if not event is Dictionary or not event.get("t") is int or not event.get("name") is String: return null
+		r.current=c.title
+		r.clips[r.current]=r.Motion.clip(c.title,c.length,c.fps)
+		r.clips[r.current].events=c.events
+		if not read_frames(r,c.frames): return null
+	r.current=d.get("current","主动画")
+	if not r.clips.has(r.current): return null
+	r.cursor=clampf(r.cursor,0,r.duration)
+	for a in r.points:
+		if not r.Motion.validate(a,r.clips,["p"]): return null
+	for l in r.layers:
+		if not r.Motion.validate(l,r.clips,["variant","opacity"]): return null
+	return r
+
+static func read_frames(r,frames):
+	for k in frames:
 		if not k is Dictionary or not k.get("frame") is int or not k.get("pose") is Dictionary: return null
-		if k.frame<0 or k.frame>48: return null
+		if k.frame<0 or k.frame>r.duration: return null
 		var s=k.pose
 		if not s.get("p") is Array or not s.get("v") is Array or s.p.size()!=r.points.size() or s.v.size()!=r.layers.size(): return null
 		for p in s.p:
@@ -75,4 +106,4 @@ static func decode(content):
 		for i in s.v.size():
 			if not s.v[i] is int or s.v[i]<0 or s.v[i]>=r.layers[i].assets.size(): return null
 		r.keys[k.frame]=s
-	return r
+	return true

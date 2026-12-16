@@ -8,6 +8,7 @@ var selected=-1
 var mesh=false
 var pins=true
 var geo=[]
+var ghosts=[]
 var clean=false
 var bg=0
 
@@ -70,6 +71,8 @@ func _draw():
 			x+=step
 		draw_line(Vector2(0,center().y+203*zoom),Vector2(size.x,center().y+203*zoom),Color("35404e"))
 	draw_set_transform(center(),0,Vector2.ONE*zoom)
+	for g in ghosts:
+		RenderingServer.canvas_item_add_triangle_array(get_canvas_item(),g[0],g[1],PackedColorArray([Color(0.6,0.9,1,0.19)]),g[2],PackedInt32Array(),PackedFloat32Array(),g[3].get_rid())
 	for i in rig.layers.size():
 		var l=rig.layers[i]
 		if not l.visible: continue

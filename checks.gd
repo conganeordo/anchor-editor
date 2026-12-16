@@ -130,5 +130,28 @@ static func run(e):
 	e.smooth_weights()
 	if layer.weights.min()>=1 or e.Doc.decode(e.Doc.encode(e.r))==null: return false
 	print("PASS custom triangulation, paint, smoothing and persistence")
+	var original_opacity=layer.get('opacity',1.0)
+	e.r.duplicate_clip("Test 2")
+	e.r.clips["Test 2"].length=150
+	e.r.clips["Test 2"].fps=30
+	e.channel="opacity"
+	e.seek(0)
+	e.curve=[0.0,1.0]
+	e.change_opacity("0")
+	e.seek(100)
+	e.change_opacity("100")
+	e.seek(25)
+	if absf(layer.opacity-0.15625)>0.001: return false
+	e.seek(100)
+	e.copy_key()
+	e.seek(120)
+	e.paste_key()
+	var decoded=e.Doc.decode(e.Doc.encode(e.r))
+	if decoded==null or decoded.duration!=150 or decoded.fps!=30 or 120 not in e.key_times(): return false
+	e.next_clip()
+	if e.r.duration!=48 or not is_equal_approx(layer.opacity,original_opacity): return false
+	e.toggle_onion()
+	if e.stage.ghosts.is_empty(): return false
+	print("PASS clips, curves, independent tracks, onion and clipboard")
 	e.browse("import")
 	return true

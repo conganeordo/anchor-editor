@@ -3,7 +3,31 @@ extends RefCounted
 # Points are shared across layers. Each binding stores a pixel in the original texture.
 var points = []
 var layers = []
-var keys = {}
+const Motion=preload("res://motion.gd")
+var current="主动画"
+var clips={"主动画":Motion.clip()}
+var keys:
+	get: return clips[current].keys
+var duration:
+	get: return clips[current].length
+var fps:
+	get: return clips[current].fps
+
+func poses():
+	var result=[]
+	for c in clips.values(): result.append_array(c.keys.values())
+	return result
+
+func duplicate_clip(title):
+	if title.is_empty() or clips.has(title): return false
+	var c=clips[current].duplicate(true)
+	c.title=title
+	clips[title]=c
+	for obj in points+layers:
+		if obj.has("tracks") and obj.tracks.has(current):
+			obj.tracks[title]=obj.tracks[current].duplicate(true)
+	current=title
+	return true
 var mode = 0
 var cursor=0.0
 var indices = PackedInt32Array()
@@ -45,7 +69,18 @@ func restore(s):
 
 func sample(t):
 	cursor=t
-	if keys.is_empty(): return
+	if not keys.is_empty(): sample_base(t)
+	var moved=false
+	for obj in points+layers:
+		if obj.has("base_opacity"): obj.opacity=obj.base_opacity
+		var tracks=obj.get("tracks",{}).get(current,{})
+		for prop in tracks:
+			if tracks[prop].is_empty(): continue
+			obj[prop]=Motion.sample(tracks[prop],t)
+			if prop=="p": moved=true
+	if moved: solve(-1,Vector2.ZERO)
+
+func sample_base(t):
 	var frames=keys.keys()
 	frames.sort()
 	var a=frames.front()
@@ -224,7 +259,7 @@ func geometry(l):
 			var pixel=coords[j]*l.size
 			var dist=pixel.y if l.local.is_empty() else INF
 			for pin in l.local: dist=minf(dist,pin.distance_to(pixel))
-			var phase=TAU*cursor/48.0-coords[j].y*3+coords[j].x*2
+			var phase=TAU*cursor/float(duration)-coords[j].y*3+coords[j].x*2
 			verts[j]+=Vector2(0.7,1.0)*minf(14,dist*0.18)*sin(phase)
 	if l.has("coords"):
 		var rigid=l.duplicate()

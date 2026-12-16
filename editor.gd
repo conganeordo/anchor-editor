@@ -12,7 +12,13 @@ const MINT=Color("68edc5")
 const DARK=Color("10151d")
 var LEFT=250
 var RIGHT=270
-const LAST=48
+var LAST:
+	get: return r.duration
+var channel="pose"
+var curve="linear"
+var clipboard=null
+var onion=false
+var output_format="png"
 var panels=preload("res://panels.gd").new()
 var snap=false
 var timer=0.0
@@ -59,6 +65,7 @@ func capture():
 	if "--preview" in OS.get_cmdline_user_args():
 		get_tree().quit()
 		return
+	if "--gif" in OS.get_cmdline_user_args(): output_format="gif"
 	await export_frames(ProjectSettings.globalize_path("res://.local"))
 	print(message)
 	get_tree().quit()
@@ -88,7 +95,7 @@ func refresh(msg=""):
 	queue_redraw()
 
 func snapshot():
-	return [r.points.duplicate(true),r.layers.duplicate(true),r.keys.duplicate(true),r.mode,frame,stage.selected,stage.active]
+	return [r.points.duplicate(true),r.layers.duplicate(true),r.clips.duplicate(true),r.mode,frame,stage.selected,stage.active,r.current]
 
 func remember():
 	playing=false
@@ -109,7 +116,8 @@ func back(src,dst):
 	var s=src.pop_back()
 	r.points=s[0]
 	r.layers=s[1]
-	r.keys=s[2]
+	r.clips=s[2]
+	r.current=s[7]
 	r.mode=s[3]
 	frame=s[4]
 	select(s[5])
@@ -119,6 +127,9 @@ func back(src,dst):
 func reset_doc(next):
 	remember()
 	r=next
+	channel='pose'
+	stage.ghosts.clear()
+	clipboard=null
 	scroll=0
 	frame=next.cursor
 	tool=0
@@ -127,25 +138,35 @@ func reset_doc(next):
 	refresh("选择图层，按 A 在图上添加锚点")
 
 func fit_keys():
-	for s in r.keys.values():
+	for s in r.poses():
 		while s.p.size()<r.points.size(): s.p.append(r.points[s.p.size()].p)
 		while s.v.size()<r.layers.size(): s.v.append(0)
 
 func record():
 	frame=round(frame)
-	r.keys[int(frame)]=r.pose()
+	var obj=subject()
+	if obj!=null:
+		var track=r.Motion.track(obj,r.current,channel,true)
+		if channel=="opacity" and not obj.has("base_opacity"):
+			obj.base_opacity=history.back()[1][stage.selected].get("opacity",1.0) if not history.is_empty() else 1.0
+		if track.is_empty() and frame>0 and not history.is_empty():
+			var previous=history.back()
+			var prior=previous[0] if channel=="p" else previous[1]
+			var idx=stage.active if channel=="p" else stage.selected
+			if idx>=0 and idx<prior.size(): r.Motion.put(track,0,prior[idx].get(channel,1.0),"step" if channel=="variant" else curve)
+		r.Motion.put(track,int(frame),obj.get(channel,1.0),"step" if channel=="variant" else curve)
+	else: r.keys[int(frame)]=r.pose()
 	refresh("已记录第 %d 帧"%frame)
 
 func seek(t):
 	frame=clampf(t,0,LAST)
 	r.sample(frame)
 	refresh()
+	ghosts()
 
 func toggle_play():
-	if r.keys.is_empty() and not r.layers.any(func(l): return l.get("wind",false)):
-		refresh("按 K 记录姿势，移动时间轴后再记录下一帧")
-		return
 	playing=not playing
+	stage.ghosts.clear()
 	if playing and frame>=LAST: seek(0)
 	if not playing: seek(round(frame))
 	queue_redraw()
@@ -155,7 +176,7 @@ func _process(dt):
 	timer+=dt
 	if timer>=30 and pending_save and not playing and not exporting and dragging=="":
 		autosave()
-	if playing: seek(fposmod(frame+24*dt,LAST))
+	if playing: seek(fposmod(frame+r.fps*dt,LAST))
 
 func rect(box,color,radius=0):
 	if not radius:
@@ -186,14 +207,15 @@ func _draw():
 	draw_circle(Vector2(30,27),12,MINT,false,3,true)
 	draw_circle(Vector2(30,27),4,MINT)
 	label_at(53,35,"ANCHOR",LIGHT,21)
-	label_at(154,34,"0.4",MUTED,13)
+	label_at(154,34,"0.5",MUTED,13)
 	btn(223,12,62,"空白",func(): reset_doc(Rig.new()))
 	btn(292,12,62,"示例",func(): reset_doc(Demo.make()))
 	btn(361,12,62,"打开",func(): browse("open"))
 	btn(430,12,75,"保存 *" if dirty else "保存",func(): browse("save"))
 	btn(522,12,64,"撤销",func(): back(history,future))
 	btn(593,12,64,"重做",func(): back(future,history))
-	btn(w-266,12,129,"导出 PNG 序列",func(): browse("sequence"))
+	btn(w-365,12,91,output_format.to_upper()+" ▾",next_format)
+	btn(w-266,12,129,"导出动画",func(): browse("sequence"))
 	btn(w-127,12,111,"＋ 导入图片",func(): browse("import"),true)
 	label_at(17,89,"图层   %02d"%r.layers.size(),LIGHT,16)
 	btn(125,65,41,"↑",move_layer.bind(1))
@@ -215,24 +237,31 @@ func _draw():
 	rect(Rect2(0,bottom,w,2),DARK)
 	btn(14,bottom+11,80,"暂停" if playing else "播放",toggle_play,true)
 	btn(101,bottom+11,50,"归零",seek.bind(0))
-	label_at(169,bottom+34,"%02d / 48    24 fps"%frame,LIGHT,15)
+	label_at(169,bottom+34,"%d / %d · %d fps"%[frame,LAST,r.fps],LIGHT,13,144)
 	btn(316,bottom+11,109,"K  记录姿势",manual_key)
 	btn(432,bottom+11,92,"删除帧",delete_key)
 	btn(531,bottom+11,92,"自动记录",toggle_auto,auto_key)
-	label_at(w-159,bottom+33,"SPACE  播放 / 暂停",MUTED,13)
-	label_at(20,bottom+98,"全身姿势",LIGHT)
+	btn(631,bottom+11,92,"洋葱皮",toggle_onion,onion)
+	btn(731,bottom+11,124,r.current,next_clip)
+	btn(863,bottom+11,83,"＋ 片段",new_clip)
+	btn(954,bottom+11,84,"时长 / 帧率",clip_settings)
+	btn(1046,bottom+11,117,curve_name(),edit_curve)
+	btn(1171,bottom+11,104,"动画事件",add_event)
+	btn(14,bottom+78,95,track_name(),next_track)
 	rect(Rect2(116,bottom+77,w-141,32),DARK,5)
-	for i in LAST+1:
+	var tick=maxi(1,ceili(LAST/64.0))
+	for i in range(0,LAST+1,tick):
 		var px=timeline_x(i)
-		if i%4==0: label_at(px-5,bottom+70,str(i),MUTED,12)
+		if i%(4*tick)==0: label_at(px-5,bottom+70,str(i),MUTED,12)
 		draw_line(Vector2(px,bottom+80),Vector2(px,bottom+106),BOX)
-	for k in r.keys:
+	for ev in r.clips[r.current].events: draw_circle(Vector2(timeline_x(ev.t),bottom+76),3,Color('ffbc66'))
+	for k in key_times():
 		var p=Vector2(timeline_x(k),bottom+93)
 		draw_colored_polygon([p+Vector2(0,-7),p+Vector2(7,0),p+Vector2(0,7),p+Vector2(-7,0)],MINT)
 	draw_line(Vector2(timeline_x(frame),bottom+51),Vector2(timeline_x(frame),bottom+115),Color("ff965c"),2)
 	rect(Rect2(0,h-33,w,33),DARK)
 	label_at(17,h-11,message,MINT,13,w-260)
-	label_at(w-211,h-11,"兼容模式   /   ANCHOR  0.4",MUTED,12)
+	label_at(w-211,h-11,"兼容模式   /   ANCHOR  0.5",MUTED,12)
 
 func timeline_x(t):
 	return 133+(size.x-176)*t/LAST
@@ -269,7 +298,12 @@ func manual_key():
 
 func delete_key():
 	remember()
-	r.keys.erase(int(round(frame)))
+	var obj=subject()
+	if obj==null: r.keys.erase(int(round(frame)))
+	else:
+		var arr=r.Motion.track(obj,r.current,channel)
+		for k in arr.duplicate():
+			if k.t==round(frame): arr.erase(k)
 	seek(round(frame))
 
 func move_layer(dir):
@@ -278,7 +312,7 @@ func move_layer(dir):
 	if i<0 or j<0 or j>=r.layers.size(): return
 	remember()
 	r.layers.insert(j,r.layers.pop_at(i))
-	for s in r.keys.values(): s.v.insert(j,s.v.pop_at(i))
+	for s in r.poses(): s.v.insert(j,s.v.pop_at(i))
 	select(j)
 	refresh()
 
@@ -287,7 +321,7 @@ func remove_layer():
 	if i<0 or r.layers[i].get('locked',false): return
 	remember()
 	r.layers.remove_at(i)
-	for s in r.keys.values(): s.v.remove_at(i)
+	for s in r.poses(): s.v.remove_at(i)
 	for k in range(r.points.size()-1,-1,-1):
 		if not r.layers.any(func(l): return k in l.ids): drop_point(k)
 	select(mini(i,r.layers.size()-1))
@@ -302,7 +336,7 @@ func drop_point(k):
 		else:
 			for i in 2:
 				if a.hinge[i]>k: a.hinge[i]-=1
-	for s in r.keys.values(): s.p.remove_at(k)
+	for s in r.poses(): s.p.remove_at(k)
 	for l in r.layers:
 		var j=l.ids.find(k)
 		if j>=0:
@@ -349,7 +383,7 @@ func cycle():
 		return
 	remember()
 	l.variant=(l.variant+1)%l.assets.size()
-	if auto_key: record()
+	if auto_key: record_property("variant")
 	refresh()
 
 func fix(i):
@@ -394,7 +428,9 @@ func _gui_input(e):
 				stage.queue_redraw()
 			"pin":
 				r.solve(stage.active,p+grab_offset)
-				if auto_key: record()
+				if auto_key:
+					if channel!="p": channel="pose"
+					record()
 				else: refresh()
 			"image":
 				r.layers[stage.selected].origin+=p-last_pos
@@ -483,6 +519,8 @@ func _unhandled_key_input(e):
 	if dialog_open or exporting or dragging!="" or not e.pressed or e.echo: return
 	if e.ctrl_pressed:
 		match e.keycode:
+			KEY_C: copy_key()
+			KEY_V: paste_key()
 			KEY_D: duplicate_layer()
 			KEY_Z: back(history,future)
 			KEY_Y: back(future,history)
@@ -582,7 +620,7 @@ func file_action(kind,path):
 		var l=r.layers[stage.selected]
 		l.assets.append(r.asset(img))
 		l.variant=l.assets.size()-1
-		if auto_key: record()
+		if auto_key: record_property('variant')
 		refresh("已添加贴图，按原图尺寸对齐")
 
 func export_frames(dir):
@@ -605,10 +643,11 @@ func export_frames(dir):
 	output.clean=true
 	output.rig=r
 	var before=r.pose()
+	var start_frame=frame
 	var ok=true
 	for i in LAST:
 		r.sample(i)
-		message="正在导出 %d / 48"%(i+1)
+		message="正在导出 %d / %d"%[i+1,LAST]
 		queue_redraw()
 		output.refresh()
 		await RenderingServer.frame_post_draw
@@ -617,10 +656,26 @@ func export_frames(dir):
 			ok=false
 			break
 	vp.queue_free()
+	r.sample(start_frame)
 	r.restore(before)
 	r.cursor=frame
 	exporting=false
-	refresh("已导出 48 帧到 "+folder if ok else "导出失败，请检查目录")
+	if ok and output_format!="png":
+		var target=folder.path_join("animation."+output_format)
+		var args=["-loglevel","error","-framerate",str(r.fps),"-i",folder.path_join("%04d.png")]
+		if output_format=="gif": args+=["-filter_complex","split[p][q];[p]palettegen[g];[q][g]paletteuse","-loop","0"]
+		if output_format=="webp": args+=["-c:v","libwebp_anim","-loop","0"]
+		if output_format=="mp4": args+=["-pix_fmt","yuv420p","-c:v","libx264"]
+		var worker=Thread.new()
+		exporting=true
+		worker.start(func(): return OS.execute("ffmpeg",args+[target]))
+		while worker.is_alive(): await get_tree().create_timer(0.25).timeout
+		var code=worker.wait_to_finish()
+		exporting=false
+		if code!=0 or not FileAccess.file_exists(target):
+			refresh("FFmpeg 转码失败，PNG 已保留在 "+folder)
+			return
+	refresh("已导出 %d 帧到 "%LAST+folder if ok else "导出失败，请检查目录")
 
 func _notification(what):
 	if what==NOTIFICATION_WM_CLOSE_REQUEST:
@@ -649,7 +704,9 @@ func layer_value(key,value,i):
 	refresh()
 
 func change_opacity(t):
-	if t.is_valid_float(): layer_value("opacity",clampf(t.to_float()/100,0,1),stage.selected)
+	if t.is_valid_float():
+		layer_value("opacity",clampf(t.to_float()/100,0,1),stage.selected)
+		if auto_key: record_property("opacity")
 
 func focus_point(id):
 	stage.pins=true
@@ -719,13 +776,14 @@ func duplicate_layer():
 		var k=l.ids[j]
 		var a=r.points[k].duplicate(true)
 		a.p+=Vector2(16,16)
+		map_track(a,func(pos): return pos+Vector2(16,16))
 		if a.has("rail"): a.rail+=Vector2(16,16)
 		a.erase("hinge")
 		l.ids[j]=r.points.size()
 		r.points.append(a)
-		for s in r.keys.values(): s.p.append(s.p[k]+Vector2(16,16))
+		for s in r.poses(): s.p.append(s.p[k]+Vector2(16,16))
 	r.layers.insert(i+1,l)
-	for s in r.keys.values(): s.v.insert(i+1,s.v[i])
+	for s in r.poses(): s.v.insert(i+1,s.v[i])
 	select(i+1)
 	refresh()
 
@@ -756,8 +814,9 @@ func transform_island(delta,factor,angle):
 		if r.points[k].has("rail"):
 			r.points[k].rail=transform_pos.call(r.points[k].rail)
 			r.points[k].axis+=rad_to_deg(angle)
+		map_track(r.points[k],transform_pos)
 		r.points[k].p=transform_pos.call(r.points[k].p)
-		for s in r.keys.values(): s.p[k]=transform_pos.call(s.p[k])
+		for s in r.poses(): s.p[k]=transform_pos.call(s.p[k])
 	for j in group:
 		var obj=r.layers[j]
 		obj.origin=transform_pos.call(obj.origin+obj.size/2)-obj.size*factor/2
@@ -890,3 +949,135 @@ func paint_at(p):
 	var i=stage.selected
 	r.MeshTools.paint(r.layers[i],stage.geo[i],p,brush/stage.zoom,paint_strength,mirror)
 	refresh()
+func map_track(a,fn):
+	for tracks in a.get("tracks",{}).values():
+		for k in tracks.get("p",[]): k.value=fn.call(k.value)
+
+func next_format():
+	var formats=["png","gif","webp","mp4"]
+	output_format=formats[(formats.find(output_format)+1)%formats.size()]
+	queue_redraw()
+
+func subject() -> Variant:
+	if channel=="p" and stage.active>=0: return r.points[stage.active]
+	if channel in ["variant","opacity"] and stage.selected>=0: return r.layers[stage.selected]
+	return null
+
+func key_times():
+	var obj=subject()
+	if obj==null: return r.keys.keys()
+	return r.Motion.track(obj,r.current,channel).map(func(k): return k.t)
+
+func record_property(prop):
+	channel=prop
+	record()
+
+func next_track():
+	var opts=["pose","p","variant","opacity"]
+	channel=opts[(opts.find(channel)+1)%opts.size()]
+	if subject()==null and channel!="pose":
+		if channel=="p" and stage.selected>=0: channel="variant"
+		else: channel="pose"
+	refresh("轨道 "+track_name()+" · Ctrl+C 复制当前帧，Ctrl+V 粘贴")
+
+func track_name():
+	if subject()==null: return "全身姿势"
+	return {"p":"点 %d · 位置"%(stage.active+1),"variant":"贴图","opacity":"透明度"}[channel]
+
+func curve_name():
+	if channel=="variant": return "阶跃"
+	if channel=="pose": return "线性 · 全身"
+	if curve is Array: return "贝塞尔曲线"
+	return "线性" if curve=="linear" else "阶跃"
+
+func edit_curve():
+	if subject()==null or channel=="variant":
+		refresh("点击左下切换到锚点或透明度轨道后可编辑插值")
+		return
+	form("当前帧的出段插值",{"模式 linear / step / bezier":"bezier","控制值 1":0,"控制值 2":1},func(v):
+		if v[0] not in ["linear","step","bezier"]: return
+		curve=v[0] if v[0]!="bezier" else [clampf(v[1].to_float(),0,1),clampf(v[2].to_float(),0,1)]
+		manual_key())
+
+func copy_key():
+	if int(frame) not in key_times(): return
+	var obj=subject()
+	clipboard=["pose",r.pose()] if obj==null else [channel,obj.get(channel,1.0)]
+	refresh("已复制关键帧")
+
+func paste_key():
+	if clipboard==null: return
+	if clipboard[0]=="pose":
+		if clipboard[1].p.size()!=r.points.size() or clipboard[1].v.size()!=r.layers.size(): return
+		for j in r.layers.size():
+			if clipboard[1].v[j]>=r.layers[j].assets.size(): return
+		remember()
+		channel="pose"
+		r.restore(clipboard[1])
+	elif subject()!=null and channel==clipboard[0]:
+		if channel=="variant" and clipboard[1]>=subject().assets.size(): return
+		remember()
+		var obj=subject()
+		obj[channel]=clipboard[1]
+	else: return
+	record()
+
+func new_clip():
+	form("复制当前片段",{"片段名":"动画 %d"%(r.clips.size()+1)},func(v):
+		remember()
+		if r.duplicate_clip(v[0].strip_edges()): seek(0)
+		else: refresh("片段名重复或为空"))
+
+func next_clip():
+	playing=false
+	var titles=r.clips.keys()
+	r.current=titles[(titles.find(r.current)+1)%titles.size()]
+	seek(0)
+	panels.stale=true
+
+func clip_settings():
+	form(r.current,{"结束帧":LAST,"帧率":r.fps},func(v):
+		var length=clampi(v[0].to_int(),1,1000000)
+		var times=r.keys.keys()
+		for obj in r.points+r.layers:
+			for arr in obj.get("tracks",{}).get(r.current,{}).values():
+				for k in arr: times.append(k.t)
+		for ev in r.clips[r.current].events: times.append(ev.t)
+		if not times.is_empty() and times.max()>length:
+			refresh("请先删除超出新时长的关键帧或事件")
+			return
+		remember()
+		r.clips[r.current].length=length
+		r.clips[r.current].fps=clampi(v[1].to_int(),1,240)
+		seek(frame))
+
+func add_event():
+	var events=r.clips[r.current].events
+	var time=int(round(frame))
+	var title=""
+	for ev in events:
+		if ev.t==time: title=ev.name
+	form("事件 · 第 %d 帧"%time,{"名称（留空删除）":title},func(v):
+		remember()
+		for ev in events.duplicate():
+			if ev.t==time: events.erase(ev)
+		if not v[0].is_empty(): events.append({"t":time,"name":v[0]})
+		refresh())
+
+func toggle_onion():
+	onion=not onion
+	ghosts()
+	queue_redraw()
+
+func ghosts():
+	stage.ghosts.clear()
+	if not onion or playing or exporting: return
+	var before=r.pose()
+	for t in [frame-3,frame+3]:
+		if t<0 or t>LAST: continue
+		r.sample(t)
+		for l in r.layers:
+			if l.visible: stage.ghosts.append([r.triangles(l),r.geometry(l),r.uvs(l),l.assets[l.variant].tex])
+	r.sample(frame)
+	r.restore(before)
+	stage.queue_redraw()
