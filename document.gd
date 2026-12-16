@@ -90,7 +90,7 @@ static func decode(content):
 		if not c.get("length") is int or c.length<=0 or c.length>1000000 or not c.get("fps") is int or c.fps<1 or c.fps>240: return null
 		if not c.get("frames") is Array or not c.get("events") is Array: return null
 		for event in c.events:
-			if not event is Dictionary or not event.get("t") is int or not event.get("name") is String: return null
+			if not event is Dictionary or not event.get("t") is int or not event.get("name") is String or event.t<0 or event.t>c.length: return null
 		r.current=c.title
 		r.clips[r.current]=r.Motion.clip(c.title,c.length,c.fps)
 		r.clips[r.current].events=c.events

@@ -29,6 +29,8 @@ $workflow
 if ($LASTEXITCODE -or ($workflow -match 'ERROR:|^FAIL ') -or !($workflow -match 'PASS lamp input workflow')) {
     throw "Graphical workflow regression"
 }
+& $Godot --headless --path . --script tests/playback.gd
+Confirm-AnchorResult
 & $Godot --headless --path . --script bench.gd
 Confirm-AnchorResult
 Write-Output 'Anchor verification complete.'

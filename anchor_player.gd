@@ -3,7 +3,10 @@ extends Node2D
 @export_file("*.json") var source: String
 @export var playing=true
 @export var speed=1.0
+@export var loop=true
 signal animation_event(event_name)
+signal animation_finished
+const Transport=preload("res://motion_player.gd")
 
 var transition={}
 var fade_duration=0.0
@@ -40,11 +43,13 @@ func load_file(path):
 	if rig==null: return false
 	transition={}
 	view.rig=rig
+	for clip in rig.clips.values():
+		if not clip.has('rest'): clip.rest=rig.pose()
 	seek(0)
 	return true
 
 func seek(frame):
-	if not view.rig: return
+	if not view.rig or not is_finite(frame): return
 	view.rig.sample(clampf(frame,0,view.rig.duration))
 	if not transition.is_empty() and fade_time<fade_duration:
 		for j in view.rig.points.size():
@@ -55,13 +60,31 @@ func seek(frame):
 			if l.get("skins",{}).has(skin): l.variant=l.skins[skin]
 	view.refresh()
 
+func play(from_start=true):
+	if from_start and view.rig: seek(view.rig.duration-1 if speed<0 else 0)
+	playing=true
+
+func pause():
+	playing=false
+
+func stop():
+	playing=false
+	transition.clear()
+	seek(0)
+
+func advance(dt):
+	if not view.rig or dt==0 or speed==0: return
+	var r=view.rig
+	var end=r.cursor+dt*r.fps*speed
+	if not is_finite(end): return
+	var finished=not loop and (end>=r.duration or end<=0)
+	if not loop: end=clampf(end,0,r.duration)
+	var crossed=Transport.crossed_events(r.clips[r.current].events,r.cursor,end,r.duration,loop)
+	fade_time+=absf(dt)
+	seek(fposmod(end,r.duration) if loop else end)
+	if finished: playing=false
+	for marker in crossed: animation_event.emit(marker)
+	if finished: animation_finished.emit()
+
 func _process(delta):
-	if playing and view.rig:
-		var r=view.rig
-		var old=r.cursor
-		var next=fposmod(old+delta*r.fps*speed,r.duration)
-		for event in r.clips[r.current].events:
-			var crossed=(old<event.t and event.t<=next) if old<=next else (old<event.t or event.t<=next)
-			if crossed and speed>0: animation_event.emit(event.name)
-		fade_time+=delta
-		seek(next)
+	if playing: advance(delta)

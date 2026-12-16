@@ -15,7 +15,13 @@ cargo run --locked --release -- .local/demo.motion.json .local/loop.gif
 ## Godot
 
 - 运行时只需要 motion_player.gd。挂到 Node2D，source 指向 .motion.json。设置 playing、speed、skin，调用 seek(frame)，或连接 animation_event 信号。
-- 如果需要运行时修改锚点，使用可编辑工程和 anchor_player.gd。将 rig.gd、limb_solver.gd、stage.gd、document.gd、effects.gd、motion.gd、mesh_tools.gd 一并放在 Godot 工程根目录。source 指向 .anchor.json，节点支持 play_clip、set_skin、seek。导出项目时包含 JSON 文件。
+- 如果需要运行时修改锚点，使用可编辑工程和 anchor_player.gd。将 motion_player.gd、rig.gd、limb_solver.gd、stage.gd、document.gd、effects.gd、motion.gd、mesh_tools.gd 一并放在 Godot 工程根目录。source 指向 .anchor.json，节点支持 play_clip、set_skin、seek。导出项目时包含 JSON 文件。
+
+## 播放控制与事件
+
+两个 Godot 节点都有 play(from_start)、pause()、stop()、seek(frame)、advance(seconds)、set_skin(title)。播放默认循环，设置 loop=false 可单次播放，结束发出 animation_finished。speed 支持负数。播放经过事件才发出 animation_event，拖动或直接 seek 不触发。正向以左开右闭区间计算，倒放以左闭右开区间计算。跨越多个循环时按经过顺序逐个触发，遇到同一循环边界时正向先发终点再发起点，反向相反。
+
+调用 advance 可手动驱动时间。此时应先用 pause 关闭节点自带的进度推进，避免两次计时。单文件动作用最后一个可见帧保持结尾，工程播放器可以采样作者在终点写入的额外姿势。
 
 ## 一致性验收
 
