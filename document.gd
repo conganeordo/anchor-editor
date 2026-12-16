@@ -33,7 +33,9 @@ static func encode(r):
 	return JSON.stringify(map_values(data,true), "\t")
 
 static func decode(content):
-	var raw=JSON.parse_string(content)
+	var parser=JSON.new()
+	if parser.parse(content)!=OK: return null
+	var raw=parser.data
 	if not raw is Dictionary: return null
 	var d=map_values(raw,false)
 	if not d is Dictionary or d.get("anchor") not in [1,2]: return null
@@ -112,8 +114,8 @@ static func decode(content):
 
 static func read_frames(r,frames):
 	for k in frames:
-		if not k is Dictionary or not k.get("frame") is int or not k.get("pose") is Dictionary: return null
-		if k.frame<0 or k.frame>r.duration: return null
+		if not k is Dictionary or not k.get("frame") is int or not k.get("pose") is Dictionary: return false
+		if k.frame<0 or k.frame>r.duration: return false
 		var s=k.pose
 		if not valid_pose(r,s): return false
 		if r.keys.has(k.frame): return null

@@ -22,7 +22,10 @@ var output_format="png"
 var panels=preload("res://panels.gd").new()
 var snap=false
 var timer=0.0
-var pending_save=false
+var session=preload('res://project_session.gd').new()
+var save_next=Callable()
+var drag_started=false
+var down_at=Vector2.ZERO
 var r=Demo.make()
 var stage=Stage.new()
 var font=SystemFont.new()
@@ -35,10 +38,13 @@ var playing=false
 var guide=AudioStreamPlayer.new()
 var guide_id=""
 var last_playhead=-1.0
-var history=[]
-var future=[]
+var history:
+	get: return session.history
+var future:
+	get: return session.future
 var message="拖动绿色锚点摆姿势，右键切换固定"
-var dirty=false
+var dirty:
+	get: return session.dirty()
 var dialog_open=false
 var auto_key=true
 var exporting=false
@@ -59,7 +65,7 @@ func _ready():
 	select(3)
 	stage.active=4
 	refresh()
-	if FileAccess.file_exists("user://recovery.json") and "--capture" not in OS.get_cmdline_user_args(): refresh("有自动保存的工程，点右侧「恢复」可打开")
+	if not session.recovery_entries().is_empty() and "--capture" not in OS.get_cmdline_user_args(): refresh("有自动保存的工程，点右侧「恢复」可打开")
 	if "--compare" in OS.get_cmdline_user_args(): call_deferred("compare")
 	if "--test" in OS.get_cmdline_user_args(): call_deferred("test")
 	if "--capture" in OS.get_cmdline_user_args(): call_deferred("capture")
@@ -110,20 +116,14 @@ func snapshot():
 func remember():
 	playing=false
 	panels.stale=true
-	pending_save=true
-	dirty=true
-	history.append(snapshot())
-	if history.size()>60: history.pop_front()
-	future.clear()
+	session.remember(snapshot())
 
 func back(src,dst):
 	if src.is_empty(): return
 	playing=false
-	dst.append(snapshot())
 	panels.stale=true
-	pending_save=true
-	dirty=true
-	var s=src.pop_back()
+	var s=session.transfer(src,dst,snapshot())
+	stage.ghosts.clear()
 	r.points=s[0]
 	r.layers=s[1]
 	r.clips=s[2]
@@ -134,8 +134,14 @@ func back(src,dst):
 	stage.active=s[6]
 	refresh("已恢复编辑状态")
 
-func reset_doc(next):
-	remember()
+func reset_doc(next,file="",unsaved=false):
+	playing=false
+	timer=0
+	session.reset(file,unsaved)
+	panels.search.clear()
+	panels.collapsed.clear()
+	panels.tab=0
+	panels.stale=true
 	r=next
 	channel='pose'
 	stage.ghosts.clear()
@@ -156,7 +162,7 @@ func ensure_record_base():
 	if history.is_empty():
 		r.ensure_rest()
 		return
-	var prev=history.back()
+	var prev=session.previous()
 	if prev[0].size()!=r.points.size() or prev[1].size()!=r.layers.size() or prev[7]!=r.current:
 		r.ensure_rest()
 		return
@@ -169,9 +175,9 @@ func record():
 	if obj!=null:
 		var track=r.Motion.track(obj,r.current,channel,true)
 		if channel=="opacity" and not obj.has("base_opacity"):
-			obj.base_opacity=history.back()[1][stage.selected].get("opacity",1.0) if not history.is_empty() else 1.0
+			obj.base_opacity=session.previous()[1][stage.selected].get("opacity",1.0) if not history.is_empty() else 1.0
 		if track.is_empty() and frame>0 and not history.is_empty():
-			var previous=history.back()
+			var previous=session.previous()
 			var prior=previous[0] if channel=="p" else previous[1]
 			var idx=stage.active if channel=="p" else stage.selected
 			if idx>=0 and idx<prior.size(): r.Motion.put(track,0,prior[idx].get(channel,1.0),"step" if channel=="variant" else curve)
@@ -196,7 +202,8 @@ func toggle_play():
 func _process(dt):
 	panels.update()
 	timer+=dt
-	if timer>=30 and pending_save and not playing and not exporting and dragging=="":
+	if not session.pending: timer=0
+	if timer>=30 and session.pending and not playing and not exporting and dragging=="":
 		autosave()
 	if playing:
 		var next=fposmod(frame+r.fps*dt,LAST)
@@ -235,6 +242,9 @@ func btn(x,y,w,title,fn,on=false,h=32,flat=false):
 	actions.append([box,fn])
 
 func _draw():
+	var title=session.path.get_file() if not session.path.is_empty() else "未命名"
+	title=("● " if dirty else "")+title+"  ·  Anchor"
+	if get_window().title!=title: get_window().title=title
 	actions.clear()
 	var w=size.x
 	var h=size.y
@@ -246,16 +256,17 @@ func _draw():
 	draw_circle(Vector2(30,27),4,MINT)
 	label_at(53,35,"ANCHOR",LIGHT,21)
 	label_at(154,34,"0.9",MUTED,13)
-	btn(223,12,62,"空白",func(): reset_doc(Rig.new()))
-	btn(292,12,62,"示例",func(): reset_doc(Demo.make()))
+	btn(223,12,62,"空白",func(): confirm_change(func(): reset_doc(Rig.new())))
+	btn(292,12,62,"示例",func(): confirm_change(func(): reset_doc(Demo.make())))
 	btn(361,12,62,"打开",func(): browse("open"))
-	btn(430,12,75,"保存 *" if dirty else "保存",func(): browse("save"))
+	btn(430,12,75,"保存 *" if dirty else "保存",save_project)
 	btn(522,12,64,"撤销",func(): back(history,future))
 	btn(593,12,64,"重做",func(): back(future,history))
 	btn(w-365,12,91,output_format.to_upper()+" ▾",next_format)
 	btn(w-266,12,129,"导出动画",func(): browse("sequence"))
 	btn(w-127,12,111,"＋ 导入图片",func(): browse("import"),true)
-	btn(681,12,110,"参考音频 ●" if r.clips[r.current].has("guide") else "＋ 参考音频",func(): browse("audio"))
+	btn(668,12,80,"另存为",func(): browse("save"))
+	btn(756,12,110,"参考音频 ●" if r.clips[r.current].has("guide") else "＋ 参考音频",func(): browse("audio"))
 	label_at(17,89,"图层   %02d"%r.layers.size(),LIGHT,16)
 	btn(LEFT-105,65,41,"↑",move_layer.bind(1))
 	btn(LEFT-58,65,41,"↓",move_layer.bind(-1))
@@ -465,6 +476,10 @@ func _gui_input(e):
 	if snap: p=p.snapped(Vector2(8,8))
 	if e is InputEventMouseMotion:
 		if dragging=="": queue_redraw()
+		if dragging in ["pin","multi","image"] and not drag_started:
+			if m.distance_to(down_at)<2: return
+			remember()
+			drag_started=true
 		match dragging:
 			"box":
 				stage.box.end=p
@@ -522,6 +537,8 @@ func _gui_input(e):
 			return
 	if not stage.get_rect().has_point(m): return
 	last_pos=p
+	down_at=m
+	drag_started=false
 	grab_offset=Vector2.ZERO
 	if e.button_index==MOUSE_BUTTON_LEFT and e.shift_pressed and tool==0:
 		playing=false
@@ -549,7 +566,6 @@ func _gui_input(e):
 	elif id>=0:
 		stage.active=id
 		if not r.points[id].fixed and not locked_point(id):
-			remember()
 			dragging="multi" if stage.multi.size()>1 else "pin"
 		refresh("右键解除固定" if r.points[id].fixed else "拖动锚点，按 K 记录姿势")
 	else:
@@ -564,7 +580,6 @@ func _gui_input(e):
 				if img.get_pixelv(pixel.clamp(Vector2i.ZERO,img.get_size()-Vector2i.ONE)).a<0.05: continue
 			select(i)
 			if l.ids.is_empty():
-				remember()
 				dragging="image"
 			else:
 				var closest=l.ids[0]
@@ -572,7 +587,6 @@ func _gui_input(e):
 					if p.distance_to(r.points[k].p)<p.distance_to(r.points[closest].p): closest=k
 				if not r.points[closest].fixed and not locked_point(closest):
 					stage.active=closest
-					remember()
 					dragging="pin"
 					grab_offset=r.points[closest].p-p
 			return
@@ -592,7 +606,8 @@ func _unhandled_key_input(e):
 			KEY_D: duplicate_layer()
 			KEY_Z: back(history,future)
 			KEY_Y: back(future,history)
-			KEY_S: browse("save")
+			KEY_S: save_project(e.shift_pressed)
+			KEY_N: confirm_change(func(): reset_doc(Rig.new()))
 			KEY_O: browse("open")
 		return
 	match e.keycode:
@@ -613,6 +628,9 @@ func _unhandled_key_input(e):
 
 func import_files(paths):
 	if exporting or dialog_open: return
+	if paths.size()==1 and paths[0].to_lower().ends_with(".anchor.json"):
+		request_open(paths[0])
+		return
 	var count=0
 	var notices=[]
 	for path in paths:
@@ -646,19 +664,24 @@ func browse(kind):
 	d.file_mode={"audio":FileDialog.FILE_MODE_OPEN_FILE,"save":FileDialog.FILE_MODE_SAVE_FILE,"open":FileDialog.FILE_MODE_OPEN_FILE,"import":FileDialog.FILE_MODE_OPEN_FILES,"variant":FileDialog.FILE_MODE_OPEN_FILE,"sequence":FileDialog.FILE_MODE_OPEN_DIR}[kind]
 	if kind in ["save","open"]:
 		d.filters=PackedStringArray(["*.json ; Anchor"])
-		if kind=="save": d.current_file="character.anchor.json"
+		if kind=="save":
+			if session.path!="": d.current_path=ProjectSettings.globalize_path(session.path)
+			else: d.current_file="character.anchor.json"
 	elif kind=="audio": d.filters=PackedStringArray(["*.mp3 ; MP3"])
 	elif kind=="import": d.filters=PackedStringArray(["*.png,*.jpg,*.jpeg,*.webp,*.psd ; Images and PSD"])
 	elif kind!="sequence": d.filters=PackedStringArray(["*.png,*.jpg,*.jpeg,*.webp ; Images"])
 	d.title={"audio":"选择片段参考音频（MP3）","save":"保存工程","open":"打开工程","import":"导入图层","variant":"添加贴图","sequence":"选择序列输出目录"}[kind]
-	d.canceled.connect(close_dialog.bind(d))
+	d.canceled.connect(func():
+		save_next=Callable()
+		close_dialog(d))
 	d.files_selected.connect(func(paths):
 		close_dialog(d)
 		import_files(paths))
 	if kind not in ["import","sequence"]:
 		d.file_selected.connect(func(path):
 			close_dialog(d)
-			file_action(kind,path))
+			if kind=="open": request_open(path)
+			else: file_action(kind,path))
 	d.dir_selected.connect(func(path):
 		close_dialog(d)
 		export_frames(path))
@@ -679,27 +702,20 @@ func file_action(kind,path):
 		refresh("已嵌入参考音频 · 空格试听，Shift+Delete 移除，仅用于编辑预览")
 	elif kind=="save":
 		if not path.ends_with(".json"): path+=".anchor.json"
-		var f=FileAccess.open(path+".tmp",FileAccess.WRITE)
-		if not f:
-			refresh("无法写入文件")
-			return
 		r.cursor=frame
-		f.store_string(Doc.encode(r))
-		f.flush()
-		var err=f.get_error()
-		f.close()
-		if err!=OK or DirAccess.rename_absolute(path+".tmp",path)!=OK:
-			refresh("保存失败，请检查目录权限和磁盘空间")
+		var after=save_next
+		save_next=Callable()
+		if not session.save(r,path):
+			refresh(session.error)
 			return
-		dirty=false
 		refresh("已保存 "+path)
+		if after.is_valid(): after.call_deferred()
 	elif kind=="open":
 		var next=Doc.decode(FileAccess.get_file_as_string(path))
 		if next==null:
 			refresh("无法读取此工程，当前内容已保留")
 			return
-		reset_doc(next)
-		dirty=false
+		reset_doc(next,path)
 	elif kind=="variant" and stage.selected>=0:
 		var img=Image.load_from_file(path)
 		if img==null or img.is_empty(): return
@@ -770,17 +786,7 @@ func export_frames(dir):
 func _notification(what):
 	if what==NOTIFICATION_WM_CLOSE_REQUEST:
 		if exporting: return
-		if not dirty:
-			get_tree().quit()
-			return
-		var confirm=ConfirmationDialog.new()
-		confirm.dialog_text="工程尚未保存。放弃更改并退出？"
-		confirm.ok_button_text="放弃并退出"
-		confirm.cancel_button_text="返回编辑"
-		add_child(confirm)
-		confirm.confirmed.connect(get_tree().quit)
-		confirm.canceled.connect(confirm.queue_free)
-		confirm.popup_centered()
+		if not dialog_open: confirm_change(func(): get_tree().quit())
 
 func test():
 	await get_tree().process_frame
@@ -919,22 +925,87 @@ func transform_island(delta,factor,angle):
 func autosave():
 	timer=0
 	if not dirty: return
-	var f=FileAccess.open("user://recovery.tmp",FileAccess.WRITE)
-	if not f: return
-	f.store_string(Doc.encode(r))
-	f.flush()
-	var err=f.get_error()
-	f.close()
-	if err==OK and DirAccess.rename_absolute("user://recovery.tmp","user://recovery.json")==OK:
-		pending_save=false
-		refresh("已自动保存恢复副本")
+	if session.autosave(r): refresh("已自动保存恢复副本")
+	else: refresh(session.error)
 
 func recover():
-	if not FileAccess.file_exists("user://recovery.json"):
+	var entries=session.recovery_entries()
+	for entry in entries:
+		var recovered=session.read_recovery(entry.file)
+		if recovered:
+			reset_doc(recovered,"",true)
+			return
+	refresh("暂无可用的恢复副本")
+
+func recovery_dialog():
+	var entries=session.recovery_entries()
+	if entries.is_empty():
 		refresh("暂无自动恢复副本")
 		return
-	file_action("open","user://recovery.json")
-	dirty=true
+	playing=false
+	dialog_open=true
+	var d=ConfirmationDialog.new()
+	d.title="恢复副本 · 以未命名工程打开"
+	d.ok_button_text="打开副本"
+	d.cancel_button_text="取消"
+	add_child(d)
+	var list=ItemList.new()
+	d.add_child(list)
+	for entry in entries:
+		var local_time=entry.time+Time.get_time_zone_from_system().bias*60
+		var label=Time.get_datetime_string_from_unix_time(int(local_time),true)
+		list.add_item(label+"    "+str(entry.source))
+	list.select(0)
+	d.canceled.connect(close_dialog.bind(d))
+	d.confirmed.connect(func():
+		var selected=list.get_selected_items()
+		close_dialog(d)
+		if selected.is_empty(): return
+		var recovered=session.read_recovery(entries[selected[0]].file)
+		if not recovered:
+			refresh("此副本无法读取，原工程已保留")
+			return
+		confirm_change(func(): reset_doc(recovered,"",true)))
+	d.popup_centered(Vector2i(520,360))
+
+func save_project(save_as=false):
+	playing=false
+	if save_as or session.path.is_empty():
+		browse("save")
+	else:
+		file_action("save",session.path)
+
+func request_open(path):
+	var next=Doc.decode(FileAccess.get_file_as_string(path))
+	if not next:
+		refresh("无法读取此工程，当前内容已保留")
+		return
+	confirm_change(func(): reset_doc(next,path))
+
+func confirm_change(action):
+	if not dirty:
+		action.call()
+		return
+	playing=false
+	dialog_open=true
+	var d=ConfirmationDialog.new()
+	add_child(d)
+	d.title="工程有未保存的更改"
+	d.dialog_text="离开前要保存当前工程吗？"
+	d.ok_button_text="保存并继续"
+	d.cancel_button_text="返回编辑"
+	d.add_button("放弃更改",true,"discard")
+	d.canceled.connect(close_dialog.bind(d))
+	d.custom_action.connect(func(code):
+		if code=="discard":
+			close_dialog(d)
+			action.call_deferred())
+	d.confirmed.connect(func():
+		close_dialog(d)
+		save_next=action
+		save_project.call_deferred())
+	d.popup_centered(Vector2i(440,155))
+
 func joint_dialog():
 	var i=stage.active
 	var a=r.points[i]

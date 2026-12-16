@@ -274,7 +274,7 @@ func workspace():
 	h=row()
 	button(h,"吸附 8px",e.toggle_snap,e.snap)
 	button(h,"背景",e.cycle_bg)
-	button(h,"恢复",e.recover)
+	button(h,"恢复",e.recovery_dialog)
 func surface(hex_color,radius=5):
 	var style=StyleBoxFlat.new()
 	style.bg_color=Color(hex_color)
