@@ -21,3 +21,7 @@
 ## 0.5.0
 
 底部点击轨道名切换全身、锚点位置、贴图、透明度，K 记录，Ctrl+C/V 复制粘贴。属性轨覆盖全身轨，支持阶跃、线性、贝塞尔纵向控制值。片段按钮循环切换，＋片段复制。Godot 节点 play_clip(name, fade_seconds) 混合位置，正向播放触发 animation_event。PNG 以外的 GIF、WebP、MP4 需要 PATH 中的 FFmpeg，保留 PNG。自动验证长片段、曲线、剪贴板与洋葱皮，ffprobe 验证 GIF 为 48 帧 2 秒。Godot 需 motion.gd。
+
+## 0.6.0
+
+图层属性的效果堆栈可添加、调参、禁用、上移或删除。内置阻尼弹簧、头发、裙摆、重力、呼吸、眨眼、圆形碰撞和波浪。已验证乱序采样一致性、顺序持久化、自定义插件与权重叠加。详见 [接口](EFFECTS.md)。Godot 需 effects.gd。

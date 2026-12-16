@@ -236,6 +236,7 @@ func warp(l,x):
 	var scale_factor=cs.length()/norm if mode==2 and norm>0.000001 else 1.0
 	return dst+(x-src).rotated(cs.angle())*scale_factor
 
+const Effects=preload('res://effects.gd')
 const MeshTools=preload("res://mesh_tools.gd")
 
 func uvs(l):
@@ -261,6 +262,7 @@ func geometry(l):
 			for pin in l.local: dist=minf(dist,pin.distance_to(pixel))
 			var phase=TAU*cursor/float(duration)-coords[j].y*3+coords[j].x*2
 			verts[j]+=Vector2(0.7,1.0)*minf(14,dist*0.18)*sin(phase)
+	if not l.get("effects",[]).is_empty(): Effects.apply(self,l,verts,coords)
 	if l.has("coords"):
 		var rigid=l.duplicate()
 		rigid.soft=false

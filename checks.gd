@@ -153,5 +153,21 @@ static func run(e):
 	e.toggle_onion()
 	if e.stage.ghosts.is_empty(): return false
 	print("PASS clips, curves, independent tracks, onion and clipboard")
+	e.add_effect("头发")
+	e.add_effect("重力")
+	e.effect_action(1,"up")
+	e.seek(11)
+	var geo=e.r.geometry(layer)
+	e.seek(17)
+	if geo==e.r.geometry(layer): return false
+	e.seek(11)
+	if geo!=e.r.geometry(layer): return false
+	var fxrig=e.Doc.decode(e.Doc.encode(e.r))
+	if fxrig==null or fxrig.layers[0].effects[0].id!="重力": return false
+	var plugin=func(verts,_uv,_params,_frame,_fps): verts[0]+=Vector2.RIGHT
+	if not e.r.Effects.register("offset",plugin): return false
+	e.add_effect("offset")
+	if not e.r.geometry(layer)[0].is_equal_approx(geo[0]+Vector2.RIGHT*layer.weights[0]): return false
+	print("PASS deterministic dynamics, stack order and registered plugin")
 	e.browse("import")
 	return true

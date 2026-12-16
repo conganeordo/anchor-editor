@@ -202,6 +202,22 @@ func build_inspector():
 			button(h,"平滑",e.smooth_weights)
 			button(h,"防翻转",e.layer_value.bind("protect",not l.get("protect",false),i),l.get("protect",false))
 			button(h,"镜像",e.mirror_toggle,e.mirror)
+		heading("效果堆栈")
+		h=row()
+		var options=OptionButton.new()
+		options.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		options.fit_to_longest_item=false
+		h.add_child(options)
+		for name in e.r.Effects.types(): options.add_item(name)
+		button(h,"＋ 添加",func(): e.add_effect(options.get_item_text(options.selected)))
+		var stack=l.get("effects",[])
+		for j in stack.size():
+			h=row()
+			var fx=stack[j]
+			button(h,fx.id if fx.id in e.r.Effects.types() else "缺失",e.effect_form.bind(j),fx.enabled)
+			button(h,"开关",e.effect_action.bind(j,"toggle"))
+			button(h,"↑",e.effect_action.bind(j,"up"))
+			button(h,"×",e.effect_action.bind(j,"remove"))
 		heading("绑定点  ·  "+str(l.ids.size()))
 		for k in l.ids:
 			var a=e.r.points[k]

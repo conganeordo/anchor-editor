@@ -1,4 +1,4 @@
-# Anchor 0.5 · 2D 锚点动画原型
+# Anchor 0.6 · 2D 锚点动画原型
 
 [版本功能和验收记录](CHANGELOG.md)
 

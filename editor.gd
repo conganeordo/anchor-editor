@@ -207,7 +207,7 @@ func _draw():
 	draw_circle(Vector2(30,27),12,MINT,false,3,true)
 	draw_circle(Vector2(30,27),4,MINT)
 	label_at(53,35,"ANCHOR",LIGHT,21)
-	label_at(154,34,"0.5",MUTED,13)
+	label_at(154,34,"0.6",MUTED,13)
 	btn(223,12,62,"空白",func(): reset_doc(Rig.new()))
 	btn(292,12,62,"示例",func(): reset_doc(Demo.make()))
 	btn(361,12,62,"打开",func(): browse("open"))
@@ -261,7 +261,7 @@ func _draw():
 	draw_line(Vector2(timeline_x(frame),bottom+51),Vector2(timeline_x(frame),bottom+115),Color("ff965c"),2)
 	rect(Rect2(0,h-33,w,33),DARK)
 	label_at(17,h-11,message,MINT,13,w-260)
-	label_at(w-211,h-11,"兼容模式   /   ANCHOR  0.5",MUTED,12)
+	label_at(w-211,h-11,"兼容模式   /   ANCHOR  0.6",MUTED,12)
 
 func timeline_x(t):
 	return 133+(size.x-176)*t/LAST
@@ -1081,3 +1081,32 @@ func ghosts():
 	r.sample(frame)
 	r.restore(before)
 	stage.queue_redraw()
+func add_effect(id):
+	if stage.selected<0 or id not in r.Effects.types(): return
+	remember()
+	var l=r.layers[stage.selected]
+	if not l.has("effects"): l.effects=[]
+	l.effects.append(r.Effects.create(id))
+	refresh("效果按从上到下顺序执行，点击效果名调整参数")
+
+func effect_form(j):
+	var fx=r.layers[stage.selected].effects[j]
+	form(fx.id,{"强度 / 碰撞半径":fx.amount,"每片段周期数":fx.cycles,"弹簧阻尼":fx.damping,"碰撞中心 X":fx.x,"碰撞中心 Y":fx.y},func(v):
+		if not v.all(func(t): return t.is_valid_float()): return
+		remember()
+		fx.amount=clampf(v[0].to_float(),-5000,5000)
+		fx.cycles=clampi(v[1].to_int(),1,100)
+		fx.damping=clampf(v[2].to_float(),0.01,5)
+		fx.x=v[3].to_float()
+		fx.y=v[4].to_float()
+		refresh())
+
+func effect_action(j,action):
+	var stack=r.layers[stage.selected].effects
+	remember()
+	match action:
+		"toggle": stack[j].enabled=not stack[j].enabled
+		"up":
+			if j>0: stack.insert(j-1,stack.pop_at(j))
+		"remove": stack.remove_at(j)
+	refresh()
