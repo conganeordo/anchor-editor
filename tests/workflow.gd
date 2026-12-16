@@ -158,10 +158,10 @@ func run():
 	await key(KEY_V)
 	await key(KEY_K)
 	expect(editor.r.keys.has(0),"record first frame")
-	await click(Vector2(editor.timeline_x(editor.LAST),editor.size.y-70))
+	await click(Vector2(editor.timeline_x(editor.LAST),editor.timeline.position.y+60))
 	await key(KEY_K)
 	expect(editor.r.keys.has(editor.LAST),"loop closure key")
-	await click(Vector2(editor.timeline_x(24),editor.size.y-70))
+	await click(Vector2(editor.timeline_x(24),editor.timeline.position.y+60))
 	expect(int(editor.frame)==24,"timeline seek")
 	await drag(design(238,85),design(277,200))
 	var shade=editor.r.points[2].p
@@ -200,9 +200,9 @@ func run():
 		await finish()
 		return
 	expect(editor.frame==24 and editor.r.layers[4].variant==1,"reopened on authored frame")
-	await click(Vector2(editor.timeline_x(0),editor.size.y-70))
+	await click(Vector2(editor.timeline_x(0),editor.timeline.position.y+60))
 	expect(editor.r.layers[4].variant==0,"reopened first texture")
-	await click(Vector2(editor.timeline_x(24),editor.size.y-70))
+	await click(Vector2(editor.timeline_x(24),editor.timeline.position.y+60))
 	expect(editor.r.points[2].p.distance_to(shade)<0.05,"reopened position")
 	await screenshot("reopened")
 	phase="playback"
@@ -213,7 +213,7 @@ func run():
 	expect(not is_equal_approx(editor.frame,at),"moving time")
 	await key(KEY_SPACE)
 	expect(not editor.playing,"space pauses animation")
-	await click(Vector2(editor.timeline_x(24),editor.size.y-70))
+	await click(Vector2(editor.timeline_x(24),editor.timeline.position.y+60))
 	if visual and "--export-workflow" in OS.get_cmdline_user_args():
 		phase="export"
 		await export_by_ui("motion")

@@ -58,13 +58,13 @@ func layout():
 	search.position=Vector2(10,107)
 	search.size=Vector2(e.LEFT-20,32)
 	tree.position=Vector2(10,146)
-	tree.size=Vector2(e.LEFT-20,e.size.y-364)
+	tree.size=Vector2(e.LEFT-20,e.size.y-e.timeline_height-202)
 	scroller.position=Vector2(e.size.x-e.RIGHT+14,102)
-	scroller.size=Vector2(e.RIGHT-26,e.size.y-276)
+	scroller.size=Vector2(e.RIGHT-26,e.size.y-e.timeline_height-114)
 	for side in [0,1]:
 		var grip=e.get_node("Grip"+str(side))
 		grip.position=Vector2(e.LEFT-2 if not side else e.size.x-e.RIGHT-2,56)
-		grip.size=Vector2(4,e.size.y-218)
+		grip.size=Vector2(4,e.size.y-e.timeline_height-56)
 
 func resize_panel(event,side):
 	if event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
@@ -80,6 +80,7 @@ func chosen():
 	if building: return
 	var item=tree.get_selected()
 	if item and item.get_metadata(0)!=null:
+		e.timeline.detach()
 		e.select(item.get_metadata(0))
 		tree.release_focus()
 

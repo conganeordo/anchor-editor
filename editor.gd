@@ -16,7 +16,8 @@ var LAST:
 	get: return r.duration
 var channel="pose"
 var curve="linear"
-var clipboard=null
+var timeline=preload("res://timeline.gd").new()
+var timeline_height=276
 var onion=false
 var output_format="png"
 var panels=preload("res://panels.gd").new()
@@ -57,6 +58,8 @@ func _ready():
 	stage.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	stage.clip_contents=true
 	add_child(stage)
+	add_child(timeline)
+	timeline.setup(self)
 	panels.setup(self)
 	resized.connect(layout)
 	get_window().files_dropped.connect(import_files)
@@ -86,9 +89,13 @@ func capture():
 func layout(fit=true):
 	LEFT=mini(LEFT,int(size.x)-815)
 	RIGHT=mini(RIGHT,int(size.x)-LEFT-570)
+	timeline_height=clampi(timeline_height,194,int(size.y)-428)
+	timeline.position=Vector2(0,size.y-timeline_height)
+	timeline.size=Vector2(size.x,timeline_height-33)
+	timeline.hsplit=LEFT
 	panels.layout()
 	stage.position=Vector2(LEFT+1,105)
-	stage.size=Vector2(size.x-LEFT-RIGHT-2,size.y-268)
+	stage.size=Vector2(size.x-LEFT-RIGHT-2,size.y-106-timeline_height)
 	if not fit: return
 	stage.zoom=clampf(stage.size.y/506,0.3,3)
 	stage.pan=Vector2.ZERO
@@ -96,6 +103,7 @@ func layout(fit=true):
 	queue_redraw()
 
 func select(i):
+	timeline.pinned=false
 	stage.multi.clear()
 	if tool>=3: tool=0
 	panels.stale=true
@@ -125,6 +133,7 @@ func back(src,dst):
 	panels.stale=true
 	var s=session.transfer(src,dst,snapshot())
 	stage.ghosts.clear()
+	timeline.detach()
 	r.points=s[0]
 	r.layers=s[1]
 	r.clips=s[2]
@@ -147,7 +156,7 @@ func reset_doc(next,file="",unsaved=false):
 	animating=not r.keys.is_empty() or r.clips[r.current].has('rest')
 	channel='pose'
 	stage.ghosts.clear()
-	clipboard=null
+	timeline.reset()
 	frame=next.cursor
 	tool=0
 	select(r.layers.size()-1)
@@ -192,6 +201,7 @@ func record():
 		r.Motion.put(track,int(frame),obj.get(channel,default_value),interpolation)
 	else: r.keys[int(frame)]=r.pose()
 	refresh("已记录第 %d 帧"%frame)
+	timeline.reveal()
 
 func seek(t):
 	if not playing and dragging=="": panels.stale=true
@@ -258,7 +268,7 @@ func _draw():
 	var w=size.x
 	var h=size.y
 	var x=w-RIGHT
-	var bottom=h-162
+	var bottom=h-timeline_height
 	rect(Rect2(0,0,w,h),BG)
 	rect(Rect2(0,0,w,56),DARK)
 	draw_circle(Vector2(30,27),12,MINT,false,3,true)
@@ -295,37 +305,13 @@ func _draw():
 	if stage.active>=0:
 		var pos=r.points[stage.active].p
 		label_at(x+78,88,"X %.1f    Y %.1f"%[pos.x,pos.y],MUTED,13)
-	rect(Rect2(0,bottom,w,2),DARK)
-	btn(14,bottom+11,80,"暂停" if playing else "播放",toggle_play,true)
-	btn(101,bottom+11,50,"归零",scrub.bind(133))
-	label_at(169,bottom+34,"%d / %d · %d fps"%[frame,LAST,r.fps],LIGHT,13,144)
-	btn(316,bottom+11,109,"K  记录姿势",manual_key)
-	btn(432,bottom+11,92,"删除帧",delete_key)
-	btn(531,bottom+11,92,"自动记录",toggle_auto,auto_key)
-	btn(631,bottom+11,92,"洋葱皮",toggle_onion,onion)
-	btn(731,bottom+11,124,r.current,next_clip)
-	btn(863,bottom+11,83,"＋ 片段",new_clip)
-	btn(954,bottom+11,84,"时长 / 帧率",clip_settings)
-	btn(1046,bottom+11,117,curve_name(),edit_curve)
-	btn(1171,bottom+11,104,"动画事件",add_event)
-	btn(14,bottom+78,95,track_name(),next_track)
-	rect(Rect2(116,bottom+77,w-141,32),DARK,5)
-	var tick=maxi(1,ceili(LAST/64.0))
-	for i in range(0,LAST+1,tick):
-		var px=timeline_x(i)
-		if i%(4*tick)==0: label_at(px-5,bottom+70,str(i),MUTED,12)
-		draw_line(Vector2(px,bottom+80),Vector2(px,bottom+106),BOX)
-	for ev in r.clips[r.current].events: draw_circle(Vector2(timeline_x(ev.t),bottom+76),3,Color('ffbc66'))
-	for k in key_times():
-		var p=Vector2(timeline_x(k),bottom+93)
-		draw_colored_polygon([p+Vector2(0,-7),p+Vector2(7,0),p+Vector2(0,7),p+Vector2(-7,0)],MINT)
-	draw_line(Vector2(timeline_x(frame),bottom+51),Vector2(timeline_x(frame),bottom+115),Color("ff965c"),2)
+	timeline.queue_redraw()
 	rect(Rect2(0,h-33,w,33),DARK)
 	label_at(17,h-11,message,MINT,13,w-260)
 	label_at(w-211,h-11,"兼容模式   /   ANCHOR  0.9",MUTED,12)
 
 func timeline_x(t):
-	return 133+(size.x-176)*t/LAST
+	return timeline.px(t)
 
 func set_tool(i):
 	tool=i
@@ -358,14 +344,7 @@ func manual_key():
 	record()
 
 func delete_key():
-	remember()
-	var obj=subject()
-	if obj==null: r.keys.erase(int(round(frame)))
-	else:
-		var arr=r.Motion.track(obj,r.current,channel)
-		for k in arr.duplicate():
-			if k.t==round(frame): arr.erase(k)
-	seek(round(frame))
+	timeline.remove_keys()
 
 func move_layer(dir):
 	var i=stage.selected
@@ -491,7 +470,9 @@ func add_pin(p,id):
 
 func _gui_input(e):
 	if dialog_open or exporting: return
-	if e is InputEventMouseButton and e.pressed and get_viewport().gui_get_focus_owner(): get_viewport().gui_release_focus()
+	if e is InputEventMouseButton and e.pressed:
+		timeline.detach()
+		if get_viewport().gui_get_focus_owner(): get_viewport().gui_release_focus()
 	if not (e is InputEventMouseMotion or e is InputEventMouseButton): return
 	var m=e.position
 	var p=stage.world(m-stage.position)
@@ -533,7 +514,6 @@ func _gui_input(e):
 			"image":
 				r.layers[stage.selected].origin+=p-last_pos
 				refresh()
-			"seek": scrub(m.x)
 		last_pos=p
 		return
 	if not e is InputEventMouseButton: return
@@ -543,7 +523,6 @@ func _gui_input(e):
 				if stage.box.abs().has_point(r.points[k].p) and not r.points[k].fixed and not locked_point(k): stage.multi.append(k)
 			stage.box=Rect2()
 			refresh("框选了 %d 个可动点，拖动其中任意点一起移动"%stage.multi.size())
-		if dragging=="seek": panels.stale=true
 		dragging=""
 		return
 	if e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
@@ -559,10 +538,6 @@ func _gui_input(e):
 			if a[0].has_point(m):
 				a[1].call()
 				return
-		if m.y>size.y-110 and m.y<size.y-45 and m.x>115:
-			dragging="seek"
-			scrub(m.x)
-			return
 	if not stage.get_rect().has_point(m): return
 	last_pos=p
 	down_at=m
@@ -620,14 +595,9 @@ func _gui_input(e):
 			return
 
 var grab_offset=Vector2.ZERO
-func scrub(x):
-	animating=true
-	playing=false
-	seek(round((x-133)*LAST/(size.x-176)))
-
 func _unhandled_key_input(e):
 	if get_viewport().gui_get_focus_owner() is LineEdit: return
-	if dialog_open or exporting or dragging!="" or not e.pressed or e.echo: return
+	if not e is InputEventKey or dialog_open or exporting or dragging!="" or not e.pressed or e.echo: return
 	if e.ctrl_pressed:
 		match e.keycode:
 			KEY_C: copy_key()
@@ -641,7 +611,7 @@ func _unhandled_key_input(e):
 		return
 	match e.keycode:
 		KEY_SPACE: toggle_play()
-		KEY_K: manual_key()
+		KEY_K: timeline.insert_key()
 		KEY_A: set_tool(1)
 		KEY_V: set_tool(0)
 		KEY_F: set_tool(2)
@@ -653,6 +623,7 @@ func _unhandled_key_input(e):
 				remember()
 				r.clips[r.current].erase("guide")
 				refresh("已删除参考音频")
+			elif timeline.focused: timeline.remove_keys()
 			elif stage.active>=0: remove_point()
 
 func import_files(paths):
@@ -1166,18 +1137,6 @@ func record_property(prop):
 	channel=prop
 	record()
 
-func next_track():
-	var opts=["pose","p","variant","opacity","turn","magnify"]
-	channel=opts[(opts.find(channel)+1)%opts.size()]
-	if subject()==null and channel!="pose":
-		if channel=="p" and stage.selected>=0: channel="variant"
-		else: channel="pose"
-	refresh("轨道 "+track_name()+" · Ctrl+C 复制当前帧，Ctrl+V 粘贴")
-
-func track_name():
-	if subject()==null: return "全身姿势"
-	return {"p":"点 %d · 位置"%(stage.active+1),"variant":"贴图","opacity":"透明度","turn":"旋转","magnify":"缩放"}[channel]
-
 func curve_name():
 	if subject()==null: return "线性 · 全身"
 	if channel=="variant": return "阶跃"
@@ -1195,27 +1154,26 @@ func edit_curve():
 		manual_key())
 
 func copy_key():
-	if int(frame) not in key_times(): return
-	var obj=subject()
-	clipboard=["pose",r.pose()] if obj==null else [channel,obj.get(channel,r.Motion.DEFAULTS[channel])]
-	refresh("已复制关键帧")
+	timeline.copy_keys()
 
 func paste_key():
-	if clipboard==null: return
-	if clipboard[0]=="pose":
-		if clipboard[1].p.size()!=r.points.size() or clipboard[1].v.size()!=r.layers.size(): return
-		for j in r.layers.size():
-			if clipboard[1].v[j]>=r.layers[j].assets.size(): return
-		remember()
-		channel="pose"
-		r.restore(clipboard[1])
-	elif subject()!=null and channel==clipboard[0]:
-		if channel=="variant" and clipboard[1]>=subject().assets.size(): return
-		remember()
-		var obj=subject()
-		obj[channel]=clipboard[1]
-	else: return
-	record()
+	timeline.paste_keys()
+
+func clip_menu():
+	playing=false
+	var menu=PopupMenu.new()
+	add_child(menu)
+	for title in r.clips:
+		menu.add_radio_check_item(title)
+		menu.set_item_checked(menu.item_count-1,title==r.current)
+	menu.id_pressed.connect(func(index):
+		r.current=r.clips.keys()[index]
+		timeline.reset()
+		seek(0))
+	menu.popup_hide.connect(menu.queue_free)
+	var loc=get_screen_transform()*Vector2(630,size.y-timeline_height+42)
+	menu.position=Vector2i(loc)
+	menu.popup()
 
 func new_clip():
 	form("复制当前片段",{"片段名":"动画 %d"%(r.clips.size()+1)},func(v):
@@ -1416,6 +1374,7 @@ func add_pivot(l):
 	return id
 
 func toggle_mode():
+	timeline.detach()
 	playing=false
 	animating=not animating
 	tool=0
