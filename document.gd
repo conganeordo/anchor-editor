@@ -74,6 +74,10 @@ static func decode(content):
 		for i in l.ids.size():
 			if not l.ids[i] is int or l.ids[i]<0 or l.ids[i]>=r.points.size() or not l.local[i] is Vector2: return null
 		if not l.get("assets") is Array or not l.get("variant") is int or l.variant<0 or l.variant>=l.assets.size(): return null
+		if l.has("asset_names"):
+			if not l.asset_names is Array or l.asset_names.size()!=l.assets.size(): return null
+			for label in l.asset_names:
+				if not label is String or label.is_empty(): return null
 		for i in l.assets.size():
 			if not l.assets[i] is String: return null
 			var img=Image.new()

@@ -197,6 +197,7 @@ func build_inspector():
 		h=row()
 		button(h,"贴图 %d/%d"%[l.variant+1,l.assets.size()],e.cycle)
 		button(h,"＋ 添加贴图",e.browse.bind("variant"))
+		button(inspector,"贴图库  ·  选择 / 替换 / 整理",e.variant_library)
 		button(inspector,"精确变换  ·  位置 / 缩放 / 旋转",e.transform_dialog)
 		if l.ids.size()<=1:
 			field("旋转 °",snappedf(l.get("turn",0.0),0.01),e.change_numeric.bind("turn"))

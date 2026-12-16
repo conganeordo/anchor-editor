@@ -441,15 +441,36 @@ func set_mode(i):
 	r.mode=i
 	refresh()
 
+const Variants=preload("res://variants.gd")
+var replace_slot=-1
+
+func variant_library():
+	if stage.selected<0: return
+	if r.layers[stage.selected].get("locked",false):
+		refresh("请先解锁图层")
+		return
+	playing=false
+	dialog_open=true
+	var d=preload("res://variant_dialog.gd").new()
+	add_child(d)
+	d.init(self)
+	d.popup_centered(Vector2i(545,440))
+
+func apply_variant(slot):
+	if stage.selected<0: return
+	var l=r.layers[stage.selected]
+	if slot<0 or slot>=l.assets.size() or l.variant==slot: return
+	remember()
+	l.variant=slot
+	if auto_key and animating: record_property("variant")
+	refresh("已切换至 "+Variants.label(l,slot))
+
 func cycle():
 	var l=r.layers[stage.selected]
 	if l.assets.size()<2:
 		refresh("先添加第二张贴图，示例鞋子可直接换色")
 		return
-	remember()
-	l.variant=(l.variant+1)%l.assets.size()
-	if auto_key and animating: record_property("variant")
-	refresh()
+	apply_variant((l.variant+1)%l.assets.size())
 
 func fix(i):
 	stage.multi.clear()
@@ -680,7 +701,7 @@ func browse(kind):
 	var d=FileDialog.new()
 	add_child(d)
 	d.access=FileDialog.ACCESS_FILESYSTEM
-	d.file_mode={"audio":FileDialog.FILE_MODE_OPEN_FILE,"save":FileDialog.FILE_MODE_SAVE_FILE,"open":FileDialog.FILE_MODE_OPEN_FILE,"import":FileDialog.FILE_MODE_OPEN_FILES,"variant":FileDialog.FILE_MODE_OPEN_FILE,"sequence":FileDialog.FILE_MODE_OPEN_DIR}[kind]
+	d.file_mode={"audio":FileDialog.FILE_MODE_OPEN_FILE,"save":FileDialog.FILE_MODE_SAVE_FILE,"open":FileDialog.FILE_MODE_OPEN_FILE,"import":FileDialog.FILE_MODE_OPEN_FILES,"replace":FileDialog.FILE_MODE_OPEN_FILE,"variant":FileDialog.FILE_MODE_OPEN_FILE,"sequence":FileDialog.FILE_MODE_OPEN_DIR}[kind]
 	if kind in ["save","open"]:
 		d.filters=PackedStringArray(["*.json ; Anchor"])
 		if kind=="save":
@@ -689,7 +710,7 @@ func browse(kind):
 	elif kind=="audio": d.filters=PackedStringArray(["*.mp3 ; MP3"])
 	elif kind=="import": d.filters=PackedStringArray(["*.png,*.jpg,*.jpeg,*.webp,*.psd ; Images and PSD"])
 	elif kind!="sequence": d.filters=PackedStringArray(["*.png,*.jpg,*.jpeg,*.webp ; Images"])
-	d.title={"audio":"选择片段参考音频（MP3）","save":"保存工程","open":"打开工程","import":"导入图层","variant":"添加贴图","sequence":"选择序列输出目录"}[kind]
+	d.title={"audio":"选择片段参考音频（MP3）","save":"保存工程","open":"打开工程","import":"导入图层","replace":"替换此贴图的全部引用","variant":"添加贴图","sequence":"选择序列输出目录"}[kind]
 	d.canceled.connect(func():
 		save_next=Callable()
 		close_dialog(d))
@@ -736,11 +757,24 @@ func file_action(kind,path):
 			refresh("无法读取此工程，当前内容已保留")
 			return
 		reset_doc(next,path)
-	elif kind=="variant" and stage.selected>=0:
+	elif kind in ["variant","replace"] and stage.selected>=0:
 		var img=Image.load_from_file(path)
-		if img==null or img.is_empty(): return
-		remember()
+		if img==null or img.is_empty():
+			refresh("图片无法读取，原贴图已保留")
+			return
 		var l=r.layers[stage.selected]
+		if kind=="replace" and (replace_slot<0 or replace_slot>=l.assets.size()): return
+		if l.get("locked",false):
+			refresh("请先解锁图层")
+			return
+		remember()
+		Variants.ensure_labels(l)
+		if kind=="replace":
+			l.assets[replace_slot]=r.asset(img)
+			refresh("已原位替换 "+Variants.label(l,replace_slot)+"，保留动画和绑定")
+			replace_slot=-1
+			return
+		l.asset_names.append(path.get_file().get_basename())
 		l.assets.append(r.asset(img))
 		l.variant=l.assets.size()-1
 		if auto_key and animating: record_property('variant')
