@@ -10,9 +10,13 @@ const LIGHT=Color("e9eef7")
 const MUTED=Color("9ba9bd")
 const MINT=Color("68edc5")
 const DARK=Color("10151d")
-const LEFT=219
-const RIGHT=245
+var LEFT=250
+var RIGHT=270
 const LAST=48
+var panels=preload("res://panels.gd").new()
+var snap=false
+var timer=0.0
+var pending_save=false
 var r=Demo.make()
 var stage=Stage.new()
 var font=SystemFont.new()
@@ -37,6 +41,7 @@ func _ready():
 	stage.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	stage.clip_contents=true
 	add_child(stage)
+	panels.setup(self)
 	resized.connect(layout)
 	get_window().files_dropped.connect(import_files)
 	get_tree().auto_accept_quit=false
@@ -44,25 +49,32 @@ func _ready():
 	select(3)
 	stage.active=4
 	refresh()
+	if FileAccess.file_exists("user://recovery.json"): refresh("有自动保存的工程，点右侧「恢复」可打开")
 	if "--test" in OS.get_cmdline_user_args(): call_deferred("test")
 	if "--capture" in OS.get_cmdline_user_args(): call_deferred("capture")
 
 func capture():
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("res://.local/preview.png")
+	if "--preview" in OS.get_cmdline_user_args():
+		get_tree().quit()
+		return
 	await export_frames(ProjectSettings.globalize_path("res://.local"))
 	print(message)
 	get_tree().quit()
 
-func layout():
+func layout(fit=true):
+	panels.layout()
 	stage.position=Vector2(LEFT+1,105)
 	stage.size=Vector2(size.x-LEFT-RIGHT-2,size.y-268)
+	if not fit: return
 	stage.zoom=clampf(stage.size.y/506,0.3,3)
 	stage.pan=Vector2.ZERO
 	stage.queue_redraw()
 	queue_redraw()
 
 func select(i):
+	panels.stale=true
 	stage.selected=i
 	stage.active=-1
 	stage.queue_redraw()
@@ -80,6 +92,8 @@ func snapshot():
 
 func remember():
 	playing=false
+	panels.stale=true
+	pending_save=true
 	dirty=true
 	history.append(snapshot())
 	if history.size()>60: history.pop_front()
@@ -89,6 +103,9 @@ func back(src,dst):
 	if src.is_empty(): return
 	playing=false
 	dst.append(snapshot())
+	panels.stale=true
+	pending_save=true
+	dirty=true
 	var s=src.pop_back()
 	r.points=s[0]
 	r.layers=s[1]
@@ -134,6 +151,10 @@ func toggle_play():
 	queue_redraw()
 
 func _process(dt):
+	panels.update()
+	timer+=dt
+	if timer>=30 and pending_save and not playing and not exporting and dragging=="":
+		autosave()
 	if playing: seek(fposmod(frame+24*dt,LAST))
 
 func rect(box,color,radius=0):
@@ -165,7 +186,7 @@ func _draw():
 	draw_circle(Vector2(30,27),12,MINT,false,3,true)
 	draw_circle(Vector2(30,27),4,MINT)
 	label_at(53,35,"ANCHOR",LIGHT,21)
-	label_at(154,34,"0.1",MUTED,13)
+	label_at(154,34,"0.2",MUTED,13)
 	btn(223,12,62,"空白",func(): reset_doc(Rig.new()))
 	btn(292,12,62,"示例",func(): reset_doc(Demo.make()))
 	btn(361,12,62,"打开",func(): browse("open"))
@@ -177,17 +198,6 @@ func _draw():
 	label_at(17,89,"图层   %02d"%r.layers.size(),LIGHT,16)
 	btn(125,65,41,"↑",move_layer.bind(1))
 	btn(171,65,36,"↓",move_layer.bind(-1))
-	var rows=maxi(1,int((bottom-150)/36))
-	scroll=clampi(scroll,0,maxi(0,r.layers.size()-rows))
-	for j in mini(rows,r.layers.size()):
-		var i=r.layers.size()-1-j-scroll
-		var y=106+j*36
-		var l=r.layers[i]
-		if stage.selected==i: rect(Rect2(8,y,203,34),Color("26433f"),6)
-		btn(9,y,31,"●" if l.visible else "○",visibility.bind(i),false,32,true)
-		label_at(46,y+22,l.title,MINT if stage.selected==i else LIGHT,14,130)
-		label_at(185,y+22,str(l.ids.size()),MUTED,12)
-		actions.append([Rect2(42,y,165,34),select.bind(i)])
 	btn(11,bottom-42,94,"删除图层",remove_layer)
 	btn(111,bottom-42,96,"＋ 图片",func(): browse("import"))
 	rect(Rect2(LEFT,56,1,bottom-56),DARK)
@@ -199,37 +209,9 @@ func _draw():
 	rect(Rect2(x,56,1,bottom-56),DARK)
 	x+=16
 	label_at(x,89,"属性",LIGHT,16)
-	if stage.selected>=0:
-		var l=r.layers[stage.selected]
-		label_at(x,124,l.title,MINT,16,120)
-		btn(x,140,102,"刚性",set_soft.bind(false),not l.soft)
-		btn(x+109,140,102,"柔性变形",set_soft.bind(true),l.soft)
-		btn(x,182,102,"贴图 %d / %d"%[l.variant+1,l.assets.size()],cycle)
-		btn(x+109,182,102,"＋ 添加贴图",func(): browse("variant"))
-		if l.ids.is_empty():
-			btn(x,219,49,"−",adjust.bind(0.9,0))
-			btn(x+54,219,49,"＋",adjust.bind(1.0/0.9,0))
-			btn(x+108,219,49,"−5°",adjust.bind(1,-5))
-			btn(x+162,219,49,"+5°",adjust.bind(1,5))
-		else:
-			label_at(x,239,"绑定锚点   %d"%l.ids.size(),MUTED)
-		btn(x+125,104,86,"风力飘动",toggle_wind,l.get("wind",false),28)
-	else: label_at(x,128,"拖入 PNG 或 JPG 开始",MUTED)
-	rect(Rect2(x,255,211,1),BOX)
-	label_at(x,286,"锚点  %02d"%(stage.active+1) if stage.active>=0 else "尚未选择锚点",LIGHT,15)
 	if stage.active>=0:
-		var a=r.points[stage.active]
-		label_at(x,314,"X  %.1f      Y  %.1f"%[a.p.x,a.p.y],MUTED)
-		btn(x,329,102,"已固定" if a.fixed else "固定位置",fix.bind(stage.active),a.fixed)
-		btn(x+109,329,102,"删除锚点",remove_point)
-	label_at(x,399,"超出可达范围",LIGHT,15)
-	for i in 3:
-		btn(x+i*72,414,66,["限制","联动","拉伸"][i],set_mode.bind(i),r.mode==i)
-	label_at(x,472,["保持长度，尽量靠近目标","超出时带动相连的固定点","允许图层随目标伸展"][r.mode],MUTED,13)
-	if bottom>570:
-		label_at(x,520,"A  点击已有点可跨层绑定",MUTED,13)
-		label_at(x,546,"滚轮缩放  ·  中键平移",MUTED,13)
-		label_at(x,572,"右键固定  ·  K 记录姿势",MUTED,13)
+		var pos=r.points[stage.active].p
+		label_at(x+78,88,"X %.1f    Y %.1f"%[pos.x,pos.y],MUTED,13)
 	rect(Rect2(0,bottom,w,2),DARK)
 	btn(14,bottom+11,80,"暂停" if playing else "播放",toggle_play,true)
 	btn(101,bottom+11,50,"归零",seek.bind(0))
@@ -250,7 +232,7 @@ func _draw():
 	draw_line(Vector2(timeline_x(frame),bottom+51),Vector2(timeline_x(frame),bottom+115),Color("ff965c"),2)
 	rect(Rect2(0,h-33,w,33),DARK)
 	label_at(17,h-11,message,MINT,13,w-260)
-	label_at(w-211,h-11,"兼容模式   /   ANCHOR  0.1",MUTED,12)
+	label_at(w-211,h-11,"兼容模式   /   ANCHOR  0.2",MUTED,12)
 
 func timeline_x(t):
 	return 133+(size.x-176)*t/LAST
@@ -301,7 +283,7 @@ func move_layer(dir):
 
 func remove_layer():
 	var i=stage.selected
-	if i<0: return
+	if i<0 or r.layers[i].get('locked',false): return
 	remember()
 	r.layers.remove_at(i)
 	for s in r.keys.values(): s.v.remove_at(i)
@@ -373,6 +355,7 @@ func add_pin(p,id):
 	var i=stage.selected
 	if i<0: return
 	var l=r.layers[i]
+	if l.get("locked",false): return
 	if id in l.ids:
 		stage.active=id
 		refresh("该点已绑定在当前图层")
@@ -392,8 +375,10 @@ func add_pin(p,id):
 
 func _gui_input(e):
 	if dialog_open or exporting: return
+	if e is InputEventMouseButton and e.pressed and get_viewport().gui_get_focus_owner(): get_viewport().gui_release_focus()
 	var m=e.position
 	var p=stage.world(m-stage.position)
+	if snap: p=p.snapped(Vector2(8,8))
 	if e is InputEventMouseMotion:
 		match dragging:
 			"pan":
@@ -448,14 +433,14 @@ func _gui_input(e):
 		add_pin(p,id)
 	elif id>=0:
 		stage.active=id
-		if not r.points[id].fixed:
+		if not r.points[id].fixed and not locked_point(id):
 			remember()
 			dragging="pin"
 		refresh("右键解除固定" if r.points[id].fixed else "拖动锚点，按 K 记录姿势")
 	else:
 		for i in range(r.layers.size()-1,-1,-1):
 			var l=r.layers[i]
-			if not l.visible: continue
+			if not l.visible or l.get('locked',false): continue
 			var local=stage.local_at(i,p)
 			if local==null: continue
 			var img=l.assets[l.variant].tex.get_image()
@@ -470,7 +455,7 @@ func _gui_input(e):
 				var closest=l.ids[0]
 				for k in l.ids:
 					if p.distance_to(r.points[k].p)<p.distance_to(r.points[closest].p): closest=k
-				if not r.points[closest].fixed:
+				if not r.points[closest].fixed and not locked_point(closest):
 					stage.active=closest
 					remember()
 					dragging="pin"
@@ -483,9 +468,11 @@ func scrub(x):
 	seek(round((x-133)*LAST/(size.x-176)))
 
 func _unhandled_key_input(e):
+	if get_viewport().gui_get_focus_owner() is LineEdit: return
 	if dialog_open or exporting or dragging!="" or not e.pressed or e.echo: return
 	if e.ctrl_pressed:
 		match e.keycode:
+			KEY_D: duplicate_layer()
 			KEY_Z: back(history,future)
 			KEY_Y: back(future,history)
 			KEY_S: browse("save")
@@ -644,3 +631,141 @@ func test():
 	var result=preload("res://checks.gd").run(self)
 	print("ANCHOR TEST ",result)
 	get_tree().quit(0 if result else 1)
+
+func layer_value(key,value,i):
+	remember()
+	r.layers[i][key]=value
+	refresh()
+
+func change_opacity(t):
+	if t.is_valid_float(): layer_value("opacity",clampf(t.to_float()/100,0,1),stage.selected)
+
+func focus_point(id):
+	stage.pins=true
+	stage.active=id
+	refresh()
+
+func locked_point(id):
+	return r.layers.any(func(l): return l.get("locked",false) and id in l.ids)
+
+func toggle_snap():
+	snap=not snap
+
+func cycle_bg():
+	stage.bg=(stage.bg+1)%3
+	stage.queue_redraw()
+
+func edit_name(key="title"):
+	if key!="point" and stage.selected<0: return
+	var obj=r.points[stage.active] if key=="point" else r.layers[stage.selected]
+	var prop="title" if key=="point" else key
+	form("图层组 · 留空移出组" if key=="group" else "重命名",{"名称":obj.get(prop,"")},func(v):
+		if prop=="title" and v[0].strip_edges()=="": return
+		remember()
+		obj[prop]=v[0].strip_edges()
+		refresh())
+
+func form(title,values,fn):
+	playing=false
+	dialog_open=true
+	var d=ConfirmationDialog.new()
+	d.title=title
+	d.ok_button_text="确认"
+	d.cancel_button_text="取消"
+	add_child(d)
+	var body=GridContainer.new()
+	body.columns=2
+	body.add_theme_constant_override("v_separation",10)
+	d.add_child(body)
+	var inputs=[]
+	for key in values:
+		var lbl=Label.new()
+		lbl.text=key+"   "
+		body.add_child(lbl)
+		var input=LineEdit.new()
+		input.custom_minimum_size.x=235
+		input.text=str(values[key])
+		body.add_child(input)
+		inputs.append(input)
+	d.confirmed.connect(func():
+		var result=inputs.map(func(it): return it.text)
+		close_dialog(d)
+		fn.call(result))
+	d.canceled.connect(close_dialog.bind(d))
+	d.popup_centered(Vector2i(400,140))
+	inputs.front().grab_focus()
+	inputs.front().select_all()
+
+func duplicate_layer():
+	var i=stage.selected
+	if i<0: return
+	remember()
+	var l=r.layers[i].duplicate(true)
+	l.title+=" 副本"
+	l.locked=false
+	l.origin+=Vector2(16,16)
+	for j in l.ids.size():
+		var k=l.ids[j]
+		var a=r.points[k].duplicate(true)
+		a.p+=Vector2(16,16)
+		l.ids[j]=r.points.size()
+		r.points.append(a)
+		for s in r.keys.values(): s.p.append(s.p[k]+Vector2(16,16))
+	r.layers.insert(i+1,l)
+	for s in r.keys.values(): s.v.insert(i+1,s.v[i])
+	select(i+1)
+	refresh()
+
+func transform_dialog():
+	form("变换当前图层及其连接的图层",{"水平位移":0,"垂直位移":0,"缩放 %":100,"旋转角度":0},func(v):
+		if v.all(func(t): return t.is_valid_float()): transform_island(Vector2(v[0].to_float(),v[1].to_float()),clampf(v[2].to_float()/100,0.01,100),deg_to_rad(v[3].to_float())))
+
+func transform_island(delta,factor,angle):
+	var l=r.layers[stage.selected]
+	var center=r.warp(l,l.size/2)
+	var ids=l.ids.duplicate()
+	var group=[stage.selected]
+	for pass_i in r.layers.size():
+		var before=group.size()
+		for j in r.layers.size():
+			var other=r.layers[j]
+			if j in group or not other.ids.any(func(k): return k in ids): continue
+			group.append(j)
+			for k in other.ids:
+				if k not in ids: ids.append(k)
+		if before==group.size(): break
+	if group.any(func(j): return r.layers[j].get("locked",false)):
+		refresh("请先解锁相连图层")
+		return
+	remember()
+	var transform_pos=func(p): return center+delta+(p-center).rotated(angle)*factor
+	for k in ids:
+		r.points[k].p=transform_pos.call(r.points[k].p)
+		for s in r.keys.values(): s.p[k]=transform_pos.call(s.p[k])
+	for j in group:
+		var obj=r.layers[j]
+		obj.origin=transform_pos.call(obj.origin+obj.size/2)-obj.size*factor/2
+		obj.angle=obj.get("angle",0.0)+angle
+		obj.size*=factor
+		for k in obj.local.size(): obj.local[k]*=factor
+	refresh("已同步变换 %d 个图层和关联关键帧"%group.size())
+
+func autosave():
+	timer=0
+	if not dirty: return
+	var f=FileAccess.open("user://recovery.tmp",FileAccess.WRITE)
+	if not f: return
+	f.store_string(Doc.encode(r))
+	f.flush()
+	var err=f.get_error()
+	f.close()
+	if err==OK and DirAccess.rename_absolute("user://recovery.tmp","user://recovery.json")==OK:
+		pending_save=false
+		refresh("已自动保存恢复副本")
+
+func recover():
+	if not FileAccess.file_exists("user://recovery.json"):
+		refresh("暂无自动恢复副本")
+		return
+	file_action("open","user://recovery.json")
+	dirty=true

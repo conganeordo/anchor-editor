@@ -9,6 +9,7 @@ var mesh=false
 var pins=true
 var geo=[]
 var clean=false
+var bg=0
 
 func center():
 	return size*0.5+pan
@@ -52,7 +53,11 @@ func _draw():
 	if not rig: return
 	var mint=Color("68edc5")
 	if not clean:
-		draw_rect(Rect2(Vector2.ZERO,size),Color("12161e"))
+		draw_rect(Rect2(Vector2.ZERO,size),[Color("12161e"),Color("b1bbc5"),Color("282f38")][bg])
+		if bg==2:
+			for i in range(0,int(size.x),16):
+				for j in range(0,int(size.y),16):
+					if (i+j)%32==0: draw_rect(Rect2(i,j,16,16),Color("414955"))
 		var step=32*zoom
 		while step<16: step*=2
 		var x=fposmod(center().x,step)
@@ -68,7 +73,7 @@ func _draw():
 		var l=rig.layers[i]
 		if not l.visible: continue
 		var texture=l.assets[l.variant].tex
-		RenderingServer.canvas_item_add_triangle_array(get_canvas_item(),rig.indices,geo[i],PackedColorArray([Color.WHITE]),rig.uv,PackedInt32Array(),PackedFloat32Array(),texture.get_rid())
+		RenderingServer.canvas_item_add_triangle_array(get_canvas_item(),rig.indices,geo[i],PackedColorArray([Color(1,1,1,l.get('opacity',1.0))]),rig.uv,PackedInt32Array(),PackedFloat32Array(),texture.get_rid())
 	if clean: return
 	if mesh and selected>=0:
 		var v=geo[selected]

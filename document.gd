@@ -36,9 +36,12 @@ static func decode(content):
 	r.cursor=clampf(d.get("cursor",0),0,48)
 	for a in d.points:
 		if not a is Dictionary or not a.get("p") is Vector2 or not a.get("fixed") is bool: return null
-		r.point(a.p,a.fixed)
+		if not a.get('title','') is String: return null
+		r.points.append(a)
 	for l in d.layers:
 		if not l is Dictionary or not l.get("title") is String or not l.get("size") is Vector2 or not l.get("origin") is Vector2: return null
+		if not l.get("locked",false) is bool or not l.get("group","") is String: return null
+		if typeof(l.get("opacity",1)) not in [TYPE_FLOAT,TYPE_INT]: return null
 		if not l.get("visible") is bool or not l.get("soft") is bool: return null
 		if not l.get("wind",false) is bool or l.size.x<=0 or l.size.y<=0: return null
 		if typeof(l.get("angle",0)) not in [TYPE_FLOAT,TYPE_INT]: return null

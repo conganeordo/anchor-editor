@@ -1,0 +1,217 @@
+extends RefCounted
+# The editor owns controls and commands. Only rebuild when selection or state changes.
+var editor: WeakRef
+var e:
+	get: return editor.get_ref()
+var tree=Tree.new()
+var scroller=ScrollContainer.new()
+var inspector=VBoxContainer.new()
+var building=false
+var stale=true
+var collapsed={}
+var prev_id=-1
+var prev_layer=-1
+var search=LineEdit.new()
+
+func setup(owner):
+	editor=weakref(owner)
+	owner.theme=Theme.new()
+	owner.theme.default_font=owner.font
+	owner.theme.default_font_size=14
+	owner.add_child(tree)
+	owner.add_child(search)
+	search.placeholder_text="搜索图层或组"
+	search.text_changed.connect(func(_t): stale=true)
+	tree.hide_root=true
+	tree.columns=3
+	tree.set_column_expand(1,false)
+	tree.set_column_expand(2,false)
+	tree.set_column_custom_minimum_width(1,26)
+	tree.set_column_custom_minimum_width(2,26)
+	tree.set_column_title(0,"名称")
+	tree.set_column_title(1,"显")
+	tree.set_column_title(2,"锁")
+	tree.column_titles_visible=true
+	tree.add_theme_constant_override("inner_item_margin_top",5)
+	tree.add_theme_constant_override("inner_item_margin_bottom",5)
+	tree.add_theme_constant_override("v_separation",5)
+	tree.item_selected.connect(chosen)
+	tree.item_edited.connect(toggled)
+	tree.item_collapsed.connect(folded)
+	tree.item_activated.connect(func(): e.edit_name())
+	owner.add_child(scroller)
+	scroller.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	scroller.add_child(inspector)
+	inspector.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	inspector.add_theme_constant_override("separation",8)
+	for side in [0,1]:
+		var grip=ColorRect.new()
+		owner.add_child(grip)
+		grip.color=Color("343b48")
+		grip.mouse_default_cursor_shape=Control.CURSOR_HSIZE
+		grip.name="Grip"+str(side)
+		grip.gui_input.connect(resize_panel.bind(side))
+
+func layout():
+	search.position=Vector2(10,107)
+	search.size=Vector2(e.LEFT-20,32)
+	tree.position=Vector2(10,146)
+	tree.size=Vector2(e.LEFT-20,e.size.y-364)
+	scroller.position=Vector2(e.size.x-e.RIGHT+14,102)
+	scroller.size=Vector2(e.RIGHT-26,e.size.y-276)
+	for side in [0,1]:
+		var grip=e.get_node("Grip"+str(side))
+		grip.position=Vector2(e.LEFT-2 if not side else e.size.x-e.RIGHT-2,56)
+		grip.size=Vector2(4,e.size.y-218)
+
+func resize_panel(event,side):
+	if event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+		if side: e.RIGHT=clampi(e.RIGHT-int(event.relative.x),245,mini(450,e.size.x-e.LEFT-570))
+		else: e.LEFT=clampi(e.LEFT+int(event.relative.x),220,mini(440,e.size.x-e.RIGHT-570))
+		e.layout(false)
+		e.queue_redraw()
+
+func folded(item):
+	if not building: collapsed[item.get_text(0)]=item.collapsed
+
+func chosen():
+	if building: return
+	var item=tree.get_selected()
+	if item and item.get_metadata(0)!=null:
+		e.select(item.get_metadata(0))
+		tree.release_focus()
+
+func toggled():
+	if building: return
+	var item=tree.get_edited()
+	var col=tree.get_edited_column()
+	var i=item.get_metadata(0)
+	if i==null: return
+	if col==1: e.visibility(i)
+	if col==2: e.layer_value("locked",item.is_checked(2),i)
+	tree.release_focus()
+
+func button(parent,title,action,on=false):
+	var b=Button.new()
+	b.text=title
+	b.focus_mode=Control.FOCUS_NONE
+	b.custom_minimum_size.y=31
+	b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	b.toggle_mode=on
+	b.button_pressed=on
+	b.clip_text=true
+	if on:
+		b.add_theme_color_override("font_pressed_color",Color("68edc5"))
+	b.pressed.connect(func():
+		if not e.exporting:
+			action.call()
+			stale=true)
+	parent.add_child(b)
+	return b
+
+func row():
+	var box=HBoxContainer.new()
+	inspector.add_child(box)
+	return box
+
+func heading(title):
+	var label=Label.new()
+	label.text=title
+	label.clip_text=true
+	label.add_theme_color_override("font_color",Color("72e2c2"))
+	label.custom_minimum_size.y=26
+	inspector.add_child(label)
+
+func field(title,value,action):
+	var h=row()
+	var label=Label.new()
+	label.text=title
+	label.custom_minimum_size.x=75
+	h.add_child(label)
+	var input=LineEdit.new()
+	input.text=str(value)
+	input.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	h.add_child(input)
+	input.text_submitted.connect(func(t):
+		if not e.exporting: action.call(t)
+		input.release_focus()
+		stale=true)
+	input.tooltip_text="按 Enter 确认"
+
+func update():
+	if prev_id!=e.stage.active or prev_layer!=e.stage.selected: stale=true
+	if not stale: return
+	stale=false
+	building=true
+	prev_id=e.stage.active
+	prev_layer=e.stage.selected
+	tree.clear()
+	var root=tree.create_item()
+	var groups={}
+	for j in range(e.r.layers.size()-1,-1,-1):
+		var l=e.r.layers[j]
+		var group=l.get("group","")
+		if not search.text.is_empty() and not (group+" "+l.title).containsn(search.text): continue
+		if group!="" and not groups.has(group):
+			var folder=tree.create_item(root)
+			folder.set_text(0,group)
+			folder.set_custom_color(0,Color("6be6bf"))
+			folder.collapsed=collapsed.get(group,false)
+			groups[group]=folder
+		var item=tree.create_item(groups.get(group,root))
+		item.set_metadata(0,j)
+		item.set_text(0,l.title)
+		item.set_icon(0,l.assets[l.variant].tex)
+		item.set_icon_max_width(0,20)
+		item.set_tooltip_text(0,l.title)
+		for col in [1,2]:
+			item.set_cell_mode(col,TreeItem.CELL_MODE_CHECK)
+			item.set_editable(col,true)
+			item.set_checked(col,l.visible if col==1 else l.get("locked",false))
+		if j==prev_layer: item.select(0)
+	for c in inspector.get_children():
+		inspector.remove_child(c)
+		c.queue_free()
+	build_inspector()
+	building=false
+
+func build_inspector():
+	var i=e.stage.selected
+	if i>=0:
+		var l=e.r.layers[i]
+		heading(l.title)
+		var h=row()
+		button(h,"重命名",e.edit_name)
+		button(h,"复制",e.duplicate_layer)
+		button(h,"分组",e.edit_name.bind("group"))
+		h=row()
+		button(h,"刚性",e.set_soft.bind(false),not l.soft)
+		button(h,"柔性",e.set_soft.bind(true),l.soft)
+		button(h,"风力",e.toggle_wind,l.get("wind",false))
+		h=row()
+		button(h,"贴图 %d/%d"%[l.variant+1,l.assets.size()],e.cycle)
+		button(h,"＋ 添加贴图",e.browse.bind("variant"))
+		button(inspector,"精确变换  ·  位置 / 缩放 / 旋转",e.transform_dialog)
+		field("透明度 %",roundi(l.get("opacity",1.0)*100),e.change_opacity)
+		heading("绑定点  ·  "+str(l.ids.size()))
+		for k in l.ids:
+			var a=e.r.points[k]
+			button(inspector,("◆  " if a.fixed else "○  ")+a.get("title","锚点 "+str(k+1)),e.focus_point.bind(k),k==e.stage.active)
+	else:
+		heading("拖入图片或从文件导入")
+	var id=e.stage.active
+	if id>=0:
+		var a=e.r.points[id]
+		heading(a.get("title","锚点 "+str(id+1)))
+		var h=row()
+		button(h,"命名",e.edit_name.bind("point"))
+		button(h,"已固定" if a.fixed else "固定",e.fix.bind(id),a.fixed)
+		button(h,"删除",e.remove_point)
+	heading("超出可达范围")
+	var h=row()
+	for j in 3: button(h,["限制","联动","拉伸"][j],e.set_mode.bind(j),e.r.mode==j)
+	heading("工作区")
+	h=row()
+	button(h,"吸附 8px",e.toggle_snap,e.snap)
+	button(h,"背景",e.cycle_bg)
+	button(h,"恢复",e.recover)

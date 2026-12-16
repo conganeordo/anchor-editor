@@ -1,0 +1,12 @@
+param([string]$Godot = $env:GODOT)
+$ErrorActionPreference = 'Stop'
+Set-Location $PSScriptRoot
+if (!$Godot) {
+    $Godot = 'D:\godotengine\4\8\godot_v4.8-stable_win64\Godot_v4.8-stable_win64_console.exe'
+    if (!(Test-Path $Godot)) { $Godot = 'godot' }
+}
+$env:APPDATA = "$PSScriptRoot\.local"
+New-Item -Type Directory -Path $env:APPDATA -Force | Out-Null
+$output = & $Godot --headless --path . --quit-after 200 -- --test 2>&1
+$output
+if ($LASTEXITCODE -or ($output -match 'ERROR:') -or !($output -match 'ANCHOR TEST true')) { throw "Anchor regression failure" }

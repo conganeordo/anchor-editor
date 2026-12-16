@@ -1,4 +1,6 @@
-# Anchor 0.1 · 2D 锚点动画原型
+# Anchor 0.2 · 2D 锚点动画原型
+
+[版本功能和验收记录](CHANGELOG.md)
 
 MIT · Godot 4.8 · GDScript · GL Compatibility
 

@@ -83,5 +83,14 @@ static func run(e):
 	e.remove_point()
 	if r.keys[0].p.size()!=2: return false
 	print("PASS sharing, removal and key dimensions")
+	e.duplicate_layer()
+	e.transform_island(Vector2(20,20),1.1,0.1)
+	e.change_opacity("33")
+	e.panels.update()
+	e.autosave()
+	e.recover()
+	if e.r.layers.size()!=2 or not is_equal_approx(e.r.layers[1].opacity,0.33): return false
+	if e.r.layers[0].ids[0]==e.r.layers[1].ids[0]: return false
+	print("PASS layer isolation, transforms, recovery")
 	e.browse("import")
 	return true
