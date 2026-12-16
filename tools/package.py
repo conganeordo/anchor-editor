@@ -77,6 +77,16 @@ def smoke(archive_path):
         print(result.stdout, flush=True)
         if result.returncode or "PASS portable" not in result.stdout or "ERROR:" in result.stdout:
             raise RuntimeError("portable test failed")
+        with zipfile.ZipFile(archive_path.parent / "Anchor-Godot.zip") as player:
+            player.extractall(tmp)
+        host = Path(tmp) / "GodotPlayer"
+        check = subprocess.run(
+            [engine, "--headless", "--path", host, "--quit-after", "300", "--", "--check"],
+            cwd=host, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            timeout=45, encoding="utf-8", errors="replace")
+        print(check.stdout, flush=True)
+        if check.returncode or "PASS isolated Godot player" not in check.stdout or "ERROR:" in check.stdout:
+            raise RuntimeError("extracted Godot player failed")
         for source in [project, app / "samples/lamp.motion.json"]:
             png = Path(tmp) / (source.stem + ".png")
             run(app / "anchor-runtime.exe", source, png, "24", "--size", "384x256", cwd=app, env=env)
@@ -88,6 +98,8 @@ def build(engine, out, report):
     if output("git", "status", "--porcelain"):
         raise RuntimeError("commit local edits before packaging")
     rev = output("git", "rev-parse", "HEAD")
+    if output("git", "rev-parse", "main") != rev:
+        raise RuntimeError("checkout main to include this revision in the Git bundle")
     out.mkdir(parents=True, exist_ok=False)
     src = out / "Anchor-source.zip"
     run("git", "archive", "--format=zip", "--prefix=Anchor/", "-o", src, rev)
@@ -123,10 +135,11 @@ def build(engine, out, report):
     run("git", "bundle", "create", out / "Anchor.bundle", "main", "--tags")
     run("git", "bundle", "verify", out / "Anchor.bundle")
     if report:
-        shutil.copy2(report, out / "verification.log")
+        raw = report.read_bytes()
+        text = raw.decode("utf-16" if raw.startswith((b"\xff\xfe", b"\xfe\xff")) else "utf-8-sig")
+        (out / "verification.log").write_text(text.replace(str(ROOT), ".").replace(ROOT.as_posix(), "."), encoding="utf-8")
     for name in ["reopened.png","pose.png","binding.png","curve.png","library.png","export-config.png","handles.png","help.png"]:
-        if (WORK / name).is_file():
-            shutil.copy2(WORK / name, out / name)
+        shutil.copy2(WORK / name, out / name)
     shutil.copy2(LOCAL / "GodotPlayer/comparison.png", out / "players.png")
     sequence = Path((WORK / "sequence.txt").read_text(encoding="utf-8").strip())
     run("ffmpeg", "-loglevel", "error", "-n", "-framerate", "24",

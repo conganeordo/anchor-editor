@@ -1,5 +1,6 @@
 param([string]$Godot = $env:GODOT)
 $ErrorActionPreference = 'Stop'
+$env:PYTHONUTF8 = '1'
 Set-Location $PSScriptRoot
 if (!$Godot) {
     $Godot = 'D:\godotengine\4\8\godot_v4.8-stable_win64\Godot_v4.8-stable_win64_console.exe'
@@ -14,8 +15,6 @@ function Confirm-AnchorResult {
 & ffmpeg -loglevel error -y -f lavfi -i "sine=frequency=440:duration=1" .local/guide.mp3
 Confirm-AnchorResult
 & "$PSScriptRoot/test.ps1" -Godot $Godot
-& $Python tools/validate.py
-Confirm-AnchorResult
 & cargo test --quiet --release --locked
 Confirm-AnchorResult
 & cargo run --quiet --release --locked -- .local/demo.motion.json .local/rust.png 24
@@ -24,6 +23,13 @@ Confirm-AnchorResult
 Confirm-AnchorResult
 & $Python tools/compare.py
 Confirm-AnchorResult
+foreach ($case in 'curves', 'variants', 'handles', 'startup') {
+    $ui = & $Godot --audio-driver Dummy --path . --quit-after 900 --script "res://tests/$case.gd" 2>&1
+    $ui
+    if ($LASTEXITCODE -or ($ui -match 'ERROR:|^FAIL ') -or !($ui -match '^PASS ')) {
+        throw "Graphical regression: $case"
+    }
+}
 $workflow = & $Godot --audio-driver Dummy --path . --quit-after 5000 --script res://tests/workflow.gd -- --export-workflow 2>&1
 $workflow
 if ($LASTEXITCODE -or ($workflow -match 'ERROR:|^FAIL ') -or !($workflow -match 'PASS lamp input workflow')) {
@@ -34,7 +40,12 @@ $exports
 if ($LASTEXITCODE -or ($exports -match 'ERROR:|^FAIL ') -or !($exports -match 'PASS range')) {
     throw "Range export regression"
 }
-& $Godot --headless --path . --script tests/parity.gd
+$fixtures = & $Godot --headless --path . --quit-after 500 --script tests/parity.gd 2>&1
+$fixtures
+if ($LASTEXITCODE -or ($fixtures -match 'ERROR:|^FAIL ') -or !($fixtures -match 'PASS cross-runtime fixtures')) {
+    throw 'Fixture generation failed'
+}
+& $Python tools/validate.py
 Confirm-AnchorResult
 function Compare-AnchorClip($Source, $Motion) {
     & cargo run --quiet --release --locked --example compare -- $Source $Motion
@@ -63,8 +74,11 @@ $raster
 if ($LASTEXITCODE -or ($raster -match 'ERROR:|^FAIL ') -or !($raster -match 'Godot render comparison')) {
     throw "Godot render comparison failed"
 }
-& $Godot --headless --path . --script tests/playback.gd
-Confirm-AnchorResult
+$playback = & $Godot --headless --path . --quit-after 1200 --script tests/playback.gd 2>&1
+$playback
+if ($LASTEXITCODE -or ($playback -match 'ERROR:|^FAIL ') -or !($playback -match 'PASS playback consistency')) {
+    throw 'Playback regression'
+}
 & $Godot --headless --path . --script bench.gd
 Confirm-AnchorResult
 Write-Output 'Anchor verification complete.'
