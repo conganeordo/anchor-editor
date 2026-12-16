@@ -239,17 +239,72 @@ func warp(l,x):
 const Effects=preload('res://effects.gd')
 const MeshTools=preload("res://mesh_tools.gd")
 
+const QUAD=[Vector2.ZERO,Vector2.RIGHT,Vector2.DOWN,Vector2.ONE]
+var fits={}
+
+func is_affine(l):
+	return not l.has("coords") and not l.get("wind",false) and l.get("effects",[]).is_empty() and (not l.soft or l.ids.size()<2)
+
+# MLS centroids and local coefficients depend only on bind space.
+func fit_table(l,coords):
+	var influence=[]
+	for id in l.ids: influence.append(points[id].get("influence",1.0))
+	var signature=[l.size,l.local,coords,influence]
+	var key=hash(signature)
+	if fits.has(key) and fits[key].signature==signature: return fits[key].rows
+	var rows=[]
+	for t in coords:
+		var x=t*l.size
+		var src=Vector2.ZERO
+		var total=0.0
+		var weights=PackedFloat64Array()
+		var coeff=PackedVector2Array()
+		for j in l.ids.size():
+			var w=influence[j]/maxf(0.00001,x.distance_squared_to(l.local[j]))
+			total+=w
+			src+=l.local[j]*w
+			weights.append(w)
+		src/=total
+		var norm=0.0
+		for j in l.ids.size():
+			var a=l.local[j]-src
+			norm+=a.length_squared()*weights[j]
+			coeff.append(a*weights[j])
+		rows.append([weights,coeff,total,norm,x-src])
+	if fits.size()>=64: fits.clear()
+	fits[key]={"signature":signature.duplicate(true),"rows":rows}
+	return rows
+
+func deform(l,coords):
+	var verts=PackedVector2Array()
+	var dst=PackedVector2Array()
+	for id in l.ids: dst.append(points[id].p)
+	for row in fit_table(l,coords):
+		var c=Vector2.ZERO
+		var cs=Vector2.ZERO
+		for j in dst.size(): c+=dst[j]*row[0][j]
+		c/=row[2]
+		for j in dst.size():
+			var a=row[1][j]
+			var b=dst[j]-c
+			cs+=Vector2(a.dot(b),a.cross(b))
+		var scale_factor=cs.length()/row[3] if mode==2 and row[3]>0.000001 else 1.0
+		verts.append(c+row[4].rotated(cs.angle())*scale_factor)
+	return verts
+
 func uvs(l):
+	if is_affine(l): return PackedVector2Array(QUAD)
 	return PackedVector2Array(l.coords) if l.has("coords") else self.uv
 
 func triangles(l):
+	if is_affine(l): return PackedInt32Array([0,1,3,0,3,2])
 	return PackedInt32Array(l.tris) if l.has("tris") else indices
 
 func geometry(l):
 	var coords=uvs(l)
 	var verts=PackedVector2Array()
-	if (l.soft and l.ids.size()>1) or l.get("wind",false):
-		for t in coords: verts.append(warp(l,t*l.size))
+	if l.soft and l.ids.size()>1:
+		verts=deform(l,coords)
 	else:
 		var base=warp(l,Vector2.ZERO)
 		var dx=warp(l,Vector2(l.size.x,0))-base

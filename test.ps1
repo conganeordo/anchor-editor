@@ -7,6 +7,7 @@ if (!$Godot) {
 }
 $env:APPDATA = "$PSScriptRoot\.local"
 New-Item -Type Directory -Path $env:APPDATA -Force | Out-Null
+$ErrorActionPreference = 'Continue'
 $output = & $Godot --headless --path . --quit-after 200 -- --test 2>&1
 $output
 if ($LASTEXITCODE -or ($output -match 'ERROR:') -or !($output -match 'ANCHOR TEST true')) { throw "Anchor regression failure" }

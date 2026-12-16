@@ -1,0 +1,29 @@
+param([string]$Godot = $env:GODOT)
+$ErrorActionPreference = 'Stop'
+Set-Location $PSScriptRoot
+if (!$Godot) {
+    $Godot = 'D:\godotengine\4\8\godot_v4.8-stable_win64\Godot_v4.8-stable_win64_console.exe'
+    if (!(Test-Path $Godot)) { $Godot = 'godot' }
+}
+$env:APPDATA = "$PSScriptRoot\.local"
+$Python = ".local/psd/Scripts/python.exe"
+if (!(Test-Path $Python)) { throw 'Run setup-psd.ps1 first.' }
+function Confirm-AnchorResult {
+    if ($LASTEXITCODE -ne 0) { throw "Command failed with exit code $LASTEXITCODE" }
+}
+& ffmpeg -loglevel error -y -f lavfi -i "sine=frequency=440:duration=1" .local/guide.mp3
+Confirm-AnchorResult
+& "$PSScriptRoot/test.ps1" -Godot $Godot
+& $Python tools/validate.py
+Confirm-AnchorResult
+& cargo test --release --locked
+Confirm-AnchorResult
+& cargo run --release --locked -- .local/demo.motion.json .local/rust.png 24
+Confirm-AnchorResult
+& $Godot --audio-driver Dummy --path . -- --compare
+Confirm-AnchorResult
+& $Python tools/compare.py
+Confirm-AnchorResult
+& $Godot --headless --path . --script bench.gd
+Confirm-AnchorResult
+Write-Output 'Anchor verification complete.'

@@ -1,0 +1,587 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Anchor editable scene 2",
+  "type": "object",
+  "properties": {
+    "anchor": {
+      "const": 2
+    },
+    "mode": {
+      "enum": [
+        0,
+        1,
+        2
+      ]
+    },
+    "current": {
+      "type": "string",
+      "minLength": 1
+    },
+    "cursor": {
+      "type": "number",
+      "minimum": 0
+    },
+    "clips": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/clip"
+      },
+      "minItems": 1
+    },
+    "points": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/point"
+      },
+      "minItems": 0
+    },
+    "layers": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/layer"
+      },
+      "minItems": 0
+    }
+  },
+  "required": [
+    "anchor",
+    "mode",
+    "current",
+    "cursor",
+    "clips",
+    "points",
+    "layers"
+  ],
+  "$defs": {
+    "clip": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "fps": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 240
+        },
+        "length": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "t": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "t",
+              "name"
+            ]
+          },
+          "minItems": 0
+        },
+        "frames": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "frame": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "pose": {
+                "type": "object",
+                "properties": {
+                  "p": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "x": {
+                          "type": "number"
+                        },
+                        "y": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "x",
+                        "y"
+                      ]
+                    },
+                    "minItems": 0
+                  },
+                  "v": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "minItems": 0
+                  }
+                },
+                "required": [
+                  "p",
+                  "v"
+                ]
+              }
+            },
+            "required": [
+              "frame",
+              "pose"
+            ]
+          },
+          "minItems": 0
+        },
+        "guide": {
+          "type": "string",
+          "contentEncoding": "base64",
+          "contentMediaType": "audio/mpeg"
+        }
+      },
+      "required": [
+        "title",
+        "fps",
+        "length",
+        "events",
+        "frames"
+      ]
+    },
+    "point": {
+      "type": "object",
+      "properties": {
+        "p": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "x",
+            "y"
+          ]
+        },
+        "fixed": {
+          "type": "boolean"
+        },
+        "title": {
+          "type": "string"
+        },
+        "mass": {
+          "type": "number",
+          "minimum": 0.01,
+          "maximum": 100
+        },
+        "influence": {
+          "type": "number",
+          "minimum": 0.01,
+          "maximum": 100
+        },
+        "rail": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "x",
+            "y"
+          ]
+        },
+        "axis": {
+          "type": "number"
+        },
+        "hinge": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "minItems": 4,
+          "maxItems": 4
+        },
+        "tracks": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "p": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "t": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "value": {
+                      "type": "object",
+                      "properties": {
+                        "x": {
+                          "type": "number"
+                        },
+                        "y": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "x",
+                        "y"
+                      ]
+                    },
+                    "curve": {
+                      "oneOf": [
+                        {
+                          "enum": [
+                            "linear",
+                            "step"
+                          ]
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          },
+                          "minItems": 2,
+                          "maxItems": 2
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "t",
+                    "value",
+                    "curve"
+                  ]
+                },
+                "minItems": 0
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "p",
+        "fixed"
+      ]
+    },
+    "layer": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "origin": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "x",
+            "y"
+          ]
+        },
+        "size": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "x",
+            "y"
+          ]
+        },
+        "ids": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "minItems": 0
+        },
+        "local": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "x",
+              "y"
+            ]
+          },
+          "minItems": 0
+        },
+        "visible": {
+          "type": "boolean"
+        },
+        "soft": {
+          "type": "boolean"
+        },
+        "assets": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "contentEncoding": "base64"
+          },
+          "minItems": 1
+        },
+        "variant": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "angle": {
+          "type": "number"
+        },
+        "locked": {
+          "type": "boolean"
+        },
+        "group": {
+          "type": "string"
+        },
+        "opacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "base_opacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "wind": {
+          "type": "boolean"
+        },
+        "protect": {
+          "type": "boolean"
+        },
+        "skins": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "weights": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "minItems": 0
+        },
+        "coords": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "x",
+              "y"
+            ]
+          },
+          "minItems": 4
+        },
+        "tris": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "minItems": 3
+        },
+        "tracks": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "opacity": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "t": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "value": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "curve": {
+                      "oneOf": [
+                        {
+                          "enum": [
+                            "linear",
+                            "step"
+                          ]
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          },
+                          "minItems": 2,
+                          "maxItems": 2
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "t",
+                    "value",
+                    "curve"
+                  ]
+                },
+                "minItems": 0
+              },
+              "variant": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "t": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "value": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "curve": {
+                      "const": "step"
+                    }
+                  },
+                  "required": [
+                    "t",
+                    "value",
+                    "curve"
+                  ]
+                },
+                "minItems": 0
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          }
+        },
+        "effects": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "enabled": {
+                "type": "boolean"
+              },
+              "cycles": {
+                "type": "number",
+                "minimum": 1,
+                "maximum": 100
+              },
+              "amount": {
+                "type": "number"
+              },
+              "damping": {
+                "type": "number",
+                "minimum": 0.01,
+                "maximum": 5
+              },
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "id",
+              "enabled",
+              "cycles",
+              "amount",
+              "damping",
+              "x",
+              "y"
+            ]
+          },
+          "minItems": 0
+        }
+      },
+      "required": [
+        "title",
+        "origin",
+        "size",
+        "ids",
+        "local",
+        "visible",
+        "soft",
+        "assets",
+        "variant"
+      ]
+    }
+  }
+}

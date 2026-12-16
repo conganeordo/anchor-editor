@@ -11,6 +11,8 @@ var geo=[]
 var ghosts=[]
 var clean=false
 var bg=0
+var multi=[]
+var box=Rect2()
 
 func center():
 	return size*0.5+pan
@@ -90,6 +92,9 @@ func _draw():
 			var b=v[ids[j+1]]
 			var c=v[ids[j+2]]
 			draw_polyline([a,b,c],Color(0.2,0.96,0.83,0.55),0.8/zoom)
+	if box.size!=Vector2.ZERO:
+		draw_rect(box.abs(),Color(0.2,0.9,0.75,0.12))
+		draw_rect(box.abs(),mint,false,1/zoom)
 	if not pins: return
 	if selected>=0:
 		var line=PackedVector2Array()
@@ -98,7 +103,7 @@ func _draw():
 	for i in rig.points.size():
 		var a=rig.points[i]
 		var color=Color("ffbf69") if a.fixed else mint
-		if i==active: draw_arc(a.p,13/zoom,0,TAU,36,color,1.6/zoom,true)
+		if i==active or i in multi: draw_arc(a.p,13/zoom,0,TAU,36,color,1.6/zoom,true)
 		draw_circle(a.p,8/zoom,Color("132136"),true,-1,true)
 		draw_circle(a.p,5.4/zoom,color,true,-1,true)
 		if a.fixed: draw_rect(Rect2(a.p-Vector2.ONE*2.6/zoom,Vector2.ONE*5.2/zoom),Color("132136"))

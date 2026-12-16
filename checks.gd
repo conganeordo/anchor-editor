@@ -191,6 +191,7 @@ static func run(e):
 	if skins.layers[4].variant!=0 or skins.skin_names().size()!=2: return false
 	print("PASS skin timeline")
 	var bake=preload("res://bake.gd")
+	e.file_action("save",ProjectSettings.globalize_path("res://.local/demo.anchor.json"))
 	var path=ProjectSettings.globalize_path("res://.local/demo.motion.json")
 	var file=bake.start(e.r,path)
 	if not file: return false
@@ -198,5 +199,42 @@ static func run(e):
 		if not bake.append(file,e.r,i): return false
 	if not bake.finish(file,path): return false
 	print("PASS stream motion export")
+	for t in [0,8,24,39]:
+		e.r.sample(t)
+		for l in e.r.layers:
+			if l.get("wind",false): continue
+			var vertices=e.r.geometry(l)
+			var coords=e.r.uvs(l)
+			for idx in vertices.size():
+				if vertices[idx].distance_to(e.r.warp(l,coords[idx]*l.size))>0.01: return false
+	print("PASS optimized vertex equivalence")
+	var old={"anchor":1,"mode":0,"points":[],"layers":[],"frames":[]}
+	if e.Doc.decode(JSON.stringify(old))==null: return false
+	old.anchor=42
+	if e.Doc.decode(JSON.stringify(old))!=null: return false
+	var legacy=e.Doc.decode(e.Doc.encode(e.r))
+	legacy.layers[0].ids.append(100000)
+	if e.Doc.decode(e.Doc.encode(legacy))!=null: return false
+	print("PASS old format, malformed references and unknown versions")
+	e.seek(0)
+	var box=InputEventMouseButton.new()
+	box.button_index=MOUSE_BUTTON_LEFT
+	box.shift_pressed=true
+	box.pressed=true
+	var center=e.stage.position+e.stage.center()
+	box.position=center-Vector2(150,210)*e.stage.zoom
+	e._gui_input(box)
+	motion.position=center+Vector2(150,210)*e.stage.zoom
+	e._gui_input(motion)
+	click(e,motion.position,false)
+	if e.stage.multi.size()<3 or 0 in e.stage.multi: return false
+	for tab in 3:
+		e.panels.show_tab(tab)
+		e.panels.update()
+	if FileAccess.file_exists("res://.local/guide.mp3"):
+		e.file_action("audio","res://.local/guide.mp3")
+		if not e.Doc.decode(e.Doc.encode(e.r)).clips[e.r.current].has("guide"): return false
+		print("PASS embedded audio")
+	print("PASS box selection and panel states")
 	e.browse("import")
 	return true

@@ -1,0 +1,140 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Anchor baked motion 1",
+  "type": "object",
+  "properties": {
+    "anchor_motion": {
+      "const": 1
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "fps": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 240
+    },
+    "events": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "t": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "t",
+          "name"
+        ]
+      },
+      "minItems": 0
+    },
+    "layers": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/mesh"
+      },
+      "minItems": 0
+    },
+    "frames": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/state"
+        },
+        "minItems": 0
+      },
+      "minItems": 1
+    }
+  },
+  "required": [
+    "anchor_motion",
+    "name",
+    "fps",
+    "events",
+    "layers",
+    "frames"
+  ],
+  "$defs": {
+    "mesh": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "uv": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "minItems": 3
+        },
+        "triangles": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "minItems": 3
+        },
+        "images": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "contentEncoding": "base64"
+          },
+          "minItems": 1
+        },
+        "skins": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "required": [
+        "name",
+        "uv",
+        "triangles",
+        "images",
+        "skins"
+      ]
+    },
+    "state": {
+      "type": "object",
+      "properties": {
+        "xy": {
+          "type": "string",
+          "contentEncoding": "base64"
+        },
+        "variant": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "opacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      },
+      "required": [
+        "xy",
+        "variant",
+        "opacity"
+      ]
+    }
+  }
+}

@@ -23,6 +23,7 @@ static func encode(r):
 	data.clips=[]
 	for c in r.clips.values():
 		var item={"title":c.title,"length":c.length,"fps":c.fps,"events":c.events.duplicate(true),"frames":[]}
+		if c.has('guide'): item.guide=c.guide
 		for f in c.keys:
 			item.frames.append({"frame":f,"pose":c.keys[f].duplicate(true)})
 		data.clips.append(item)
@@ -58,7 +59,7 @@ static func decode(content):
 		if not l is Dictionary or not l.get("title") is String or not l.get("size") is Vector2 or not l.get("origin") is Vector2: return null
 		if not l.get("locked",false) is bool or not l.get("group","") is String: return null
 		if typeof(l.get("base_opacity",1)) not in [TYPE_FLOAT,TYPE_INT]: return null
-		if typeof(l.get("opacity",1)) not in [TYPE_FLOAT,TYPE_INT]: return null
+		if typeof(l.get("opacity",1)) not in [TYPE_FLOAT,TYPE_INT] or l.get("opacity",1)<0 or l.get("opacity",1)>1: return null
 		if not l.get("visible") is bool or not l.get("soft") is bool: return null
 		if not l.get("wind",false) is bool or l.size.x<=0 or l.size.y<=0: return null
 		if typeof(l.get("angle",0)) not in [TYPE_FLOAT,TYPE_INT]: return null
@@ -78,6 +79,7 @@ static func decode(content):
 			if not v is int or v<0 or v>=l.assets.size(): return null
 		r.layers.append(l)
 	var list=d.get("clips",[{"title":"主动画","length":48,"fps":24,"events":[],"frames":d.get("frames")}])
+	if d.anchor==2 and (not d.has("current") or not d.has("clips")): return null
 	if not list is Array or list.is_empty(): return null
 	r.clips.clear()
 	for c in list:
@@ -89,6 +91,9 @@ static func decode(content):
 		r.current=c.title
 		r.clips[r.current]=r.Motion.clip(c.title,c.length,c.fps)
 		r.clips[r.current].events=c.events
+		if c.has("guide"):
+			if not c.guide is String: return null
+			r.clips[r.current].guide=c.guide
 		if not read_frames(r,c.frames): return null
 	r.current=d.get("current","主动画")
 	if not r.clips.has(r.current): return null
@@ -109,5 +114,6 @@ static func read_frames(r,frames):
 			if not p is Vector2: return null
 		for i in s.v.size():
 			if not s.v[i] is int or s.v[i]<0 or s.v[i]>=r.layers[i].assets.size(): return null
+		if r.keys.has(k.frame): return null
 		r.keys[k.frame]=s
 	return true

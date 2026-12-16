@@ -32,10 +32,12 @@ var dragging=""
 var last_pos=Vector2.ZERO
 var frame=0.0
 var playing=false
+var guide=AudioStreamPlayer.new()
+var guide_id=""
+var last_playhead=-1.0
 var history=[]
 var future=[]
 var message="拖动绿色锚点摆姿势，右键切换固定"
-var scroll=0
 var dirty=false
 var dialog_open=false
 var auto_key=true
@@ -43,6 +45,7 @@ var exporting=false
 
 func _ready():
 	font.font_names=["Microsoft YaHei UI","Microsoft YaHei","Noto Sans CJK SC","Segoe UI"]
+	add_child(guide)
 	stage.rig=r
 	stage.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	stage.clip_contents=true
@@ -51,11 +54,12 @@ func _ready():
 	resized.connect(layout)
 	get_window().files_dropped.connect(import_files)
 	get_tree().auto_accept_quit=false
+	if DisplayServer.get_name()!="headless": get_window().min_size=Vector2i(960,620)
 	layout()
 	select(3)
 	stage.active=4
 	refresh()
-	if FileAccess.file_exists("user://recovery.json"): refresh("有自动保存的工程，点右侧「恢复」可打开")
+	if FileAccess.file_exists("user://recovery.json") and "--capture" not in OS.get_cmdline_user_args(): refresh("有自动保存的工程，点右侧「恢复」可打开")
 	if "--compare" in OS.get_cmdline_user_args(): call_deferred("compare")
 	if "--test" in OS.get_cmdline_user_args(): call_deferred("test")
 	if "--capture" in OS.get_cmdline_user_args(): call_deferred("capture")
@@ -66,12 +70,15 @@ func capture():
 	if "--preview" in OS.get_cmdline_user_args():
 		get_tree().quit()
 		return
-	if "--gif" in OS.get_cmdline_user_args(): output_format="gif"
+	for fmt in ["gif","webp","mp4","motion"]:
+		if "--"+fmt in OS.get_cmdline_user_args(): output_format=fmt
 	await export_frames(ProjectSettings.globalize_path("res://.local"))
 	print(message)
 	get_tree().quit()
 
 func layout(fit=true):
+	LEFT=mini(LEFT,int(size.x)-815)
+	RIGHT=mini(RIGHT,int(size.x)-LEFT-570)
 	panels.layout()
 	stage.position=Vector2(LEFT+1,105)
 	stage.size=Vector2(size.x-LEFT-RIGHT-2,size.y-268)
@@ -82,6 +89,8 @@ func layout(fit=true):
 	queue_redraw()
 
 func select(i):
+	stage.multi.clear()
+	if tool>=3: tool=0
 	panels.stale=true
 	stage.selected=i
 	stage.active=-1
@@ -131,7 +140,6 @@ func reset_doc(next):
 	channel='pose'
 	stage.ghosts.clear()
 	clipboard=null
-	scroll=0
 	frame=next.cursor
 	tool=0
 	select(r.layers.size()-1)
@@ -160,6 +168,7 @@ func record():
 	refresh("已记录第 %d 帧"%frame)
 
 func seek(t):
+	if not playing and dragging=="": panels.stale=true
 	frame=clampf(t,0,LAST)
 	r.sample(frame)
 	refresh()
@@ -177,7 +186,23 @@ func _process(dt):
 	timer+=dt
 	if timer>=30 and pending_save and not playing and not exporting and dragging=="":
 		autosave()
-	if playing: seek(fposmod(frame+r.fps*dt,LAST))
+	if playing:
+		var next=fposmod(frame+r.fps*dt,LAST)
+		seek(next)
+		if guide_id!=r.current or next<last_playhead:
+			guide_id=r.current
+			guide.stop()
+			var audio=r.clips[r.current].get("guide","")
+			if not audio.is_empty():
+				var stream=AudioStreamMP3.new()
+				stream.data=Marshalls.base64_to_raw(audio)
+				guide.stream=stream
+				var pos=next/r.fps
+				if pos<stream.get_length(): guide.play(pos)
+		last_playhead=next
+	elif guide_id!="":
+		guide.stop()
+		guide_id=""
 
 func rect(box,color,radius=0):
 	if not radius:
@@ -193,7 +218,7 @@ func label_at(x,y,title,c=LIGHT,fs=14,width=-1):
 
 func btn(x,y,w,title,fn,on=false,h=32,flat=false):
 	var box=Rect2(x,y,w,h)
-	if on or not flat: rect(box,MINT if on else BOX,6)
+	if on or not flat: rect(box,MINT if on else (Color("3a465b") if box.has_point(get_local_mouse_position()) else BOX),6)
 	draw_string(font,Vector2(x,y+h*0.5+5),title,HORIZONTAL_ALIGNMENT_CENTER,w,14,DARK if on else LIGHT)
 	actions.append([box,fn])
 
@@ -208,7 +233,7 @@ func _draw():
 	draw_circle(Vector2(30,27),12,MINT,false,3,true)
 	draw_circle(Vector2(30,27),4,MINT)
 	label_at(53,35,"ANCHOR",LIGHT,21)
-	label_at(154,34,"0.8",MUTED,13)
+	label_at(154,34,"0.9",MUTED,13)
 	btn(223,12,62,"空白",func(): reset_doc(Rig.new()))
 	btn(292,12,62,"示例",func(): reset_doc(Demo.make()))
 	btn(361,12,62,"打开",func(): browse("open"))
@@ -218,9 +243,10 @@ func _draw():
 	btn(w-365,12,91,output_format.to_upper()+" ▾",next_format)
 	btn(w-266,12,129,"导出动画",func(): browse("sequence"))
 	btn(w-127,12,111,"＋ 导入图片",func(): browse("import"),true)
+	btn(681,12,110,"参考音频 ●" if r.clips[r.current].has("guide") else "＋ 参考音频",func(): browse("audio"))
 	label_at(17,89,"图层   %02d"%r.layers.size(),LIGHT,16)
-	btn(125,65,41,"↑",move_layer.bind(1))
-	btn(171,65,36,"↓",move_layer.bind(-1))
+	btn(LEFT-105,65,41,"↑",move_layer.bind(1))
+	btn(LEFT-58,65,41,"↓",move_layer.bind(-1))
 	btn(11,bottom-42,94,"删除图层",remove_layer)
 	btn(111,bottom-42,96,"＋ 图片",func(): browse("import"))
 	rect(Rect2(LEFT,56,1,bottom-56),DARK)
@@ -237,7 +263,7 @@ func _draw():
 		label_at(x+78,88,"X %.1f    Y %.1f"%[pos.x,pos.y],MUTED,13)
 	rect(Rect2(0,bottom,w,2),DARK)
 	btn(14,bottom+11,80,"暂停" if playing else "播放",toggle_play,true)
-	btn(101,bottom+11,50,"归零",seek.bind(0))
+	btn(101,bottom+11,50,"归零",scrub.bind(133))
 	label_at(169,bottom+34,"%d / %d · %d fps"%[frame,LAST,r.fps],LIGHT,13,144)
 	btn(316,bottom+11,109,"K  记录姿势",manual_key)
 	btn(432,bottom+11,92,"删除帧",delete_key)
@@ -262,7 +288,7 @@ func _draw():
 	draw_line(Vector2(timeline_x(frame),bottom+51),Vector2(timeline_x(frame),bottom+115),Color("ff965c"),2)
 	rect(Rect2(0,h-33,w,33),DARK)
 	label_at(17,h-11,message,MINT,13,w-260)
-	label_at(w-211,h-11,"兼容模式   /   ANCHOR  0.8",MUTED,12)
+	label_at(w-211,h-11,"兼容模式   /   ANCHOR  0.9",MUTED,12)
 
 func timeline_x(t):
 	return 133+(size.x-176)*t/LAST
@@ -329,6 +355,7 @@ func remove_layer():
 	refresh()
 
 func drop_point(k):
+	stage.multi.clear()
 	var old=r.points[k].p
 	r.points.remove_at(k)
 	for a in r.points:
@@ -341,13 +368,14 @@ func drop_point(k):
 	for l in r.layers:
 		var j=l.ids.find(k)
 		if j>=0:
-			if l.ids.size()==1: l.origin=old-l.local[j]
+			if l.ids.size()==1: l.origin=old-l.size/2-(l.local[j]-l.size/2).rotated(l.get('angle',0.0))
 			l.ids.remove_at(j)
 			l.local.remove_at(j)
 		for i in l.ids.size():
 			if l.ids[i]>k: l.ids[i]-=1
 
 func remove_point():
+	if locked_point(stage.active): return
 	remember()
 	drop_point(stage.active)
 	stage.active=-1
@@ -388,6 +416,7 @@ func cycle():
 	refresh()
 
 func fix(i):
+	stage.multi.clear()
 	remember()
 	stage.active=i
 	r.points[i].fixed=not r.points[i].fixed
@@ -418,11 +447,24 @@ func add_pin(p,id):
 func _gui_input(e):
 	if dialog_open or exporting: return
 	if e is InputEventMouseButton and e.pressed and get_viewport().gui_get_focus_owner(): get_viewport().gui_release_focus()
+	if not (e is InputEventMouseMotion or e is InputEventMouseButton): return
 	var m=e.position
 	var p=stage.world(m-stage.position)
 	if snap: p=p.snapped(Vector2(8,8))
 	if e is InputEventMouseMotion:
+		if dragging=="": queue_redraw()
 		match dragging:
+			"box":
+				stage.box.end=p
+				stage.queue_redraw()
+			"multi":
+				var delta=p-last_pos
+				for k in stage.multi: r.points[k].p+=delta
+				r.solve(-1,Vector2.ZERO)
+				if auto_key:
+					channel="pose"
+					record()
+				else: refresh()
 			"paint": paint_at(p)
 			"pan":
 				stage.pan+=e.relative
@@ -441,6 +483,12 @@ func _gui_input(e):
 		return
 	if not e is InputEventMouseButton: return
 	if not e.pressed:
+		if dragging=="box":
+			for k in r.points.size():
+				if stage.box.abs().has_point(r.points[k].p) and not r.points[k].fixed and not locked_point(k): stage.multi.append(k)
+			stage.box=Rect2()
+			refresh("框选了 %d 个可动点，拖动其中任意点一起移动"%stage.multi.size())
+		if dragging=="seek": panels.stale=true
 		dragging=""
 		return
 	if e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
@@ -449,7 +497,6 @@ func _gui_input(e):
 			stage.zoom=clampf(stage.zoom*pow(1.15,dir),0.08,8)
 			stage.pan=m-stage.position-stage.size*0.5-p*stage.zoom
 			stage.queue_redraw()
-		elif m.x<LEFT: scroll-=dir
 		queue_redraw()
 		return
 	if e.button_index==MOUSE_BUTTON_LEFT:
@@ -464,13 +511,21 @@ func _gui_input(e):
 	if not stage.get_rect().has_point(m): return
 	last_pos=p
 	grab_offset=Vector2.ZERO
+	if e.button_index==MOUSE_BUTTON_LEFT and e.shift_pressed and tool==0:
+		playing=false
+		dragging="box"
+		stage.box=Rect2(p,Vector2.ZERO)
+		stage.multi.clear()
+		return
 	if e.button_index==MOUSE_BUTTON_MIDDLE:
 		dragging="pan"
 		return
 	if tool>=3:
+		playing=false
 		edit_mesh(p,e.button_index==MOUSE_BUTTON_RIGHT)
 		return
 	var id=stage.nearest(p) if stage.pins else -1
+	if id not in stage.multi: stage.multi.clear()
 	if e.button_index==MOUSE_BUTTON_RIGHT or tool==2:
 		if id>=0: fix(id)
 		return
@@ -483,7 +538,7 @@ func _gui_input(e):
 		stage.active=id
 		if not r.points[id].fixed and not locked_point(id):
 			remember()
-			dragging="pin"
+			dragging="multi" if stage.multi.size()>1 else "pin"
 		refresh("右键解除固定" if r.points[id].fixed else "拖动锚点，按 K 记录姿势")
 	else:
 		for i in range(r.layers.size()-1,-1,-1):
@@ -538,7 +593,11 @@ func _unhandled_key_input(e):
 		KEY_LEFT: seek(round(frame)-1)
 		KEY_RIGHT: seek(round(frame)+1)
 		KEY_DELETE:
-			if stage.active>=0: remove_point()
+			if e.shift_pressed and r.clips[r.current].has("guide"):
+				remember()
+				r.clips[r.current].erase("guide")
+				refresh("已删除参考音频")
+			elif stage.active>=0: remove_point()
 
 func import_files(paths):
 	if exporting or dialog_open: return
@@ -560,7 +619,6 @@ func import_files(paths):
 		count+=1
 	if count:
 		fit_keys()
-		scroll=0
 		select(r.layers.size()-1)
 		tool=0
 		refresh("已导入 %d 层，先拖动摆放，再按 A 放置锚点"%count)
@@ -573,13 +631,14 @@ func browse(kind):
 	var d=FileDialog.new()
 	add_child(d)
 	d.access=FileDialog.ACCESS_FILESYSTEM
-	d.file_mode={"save":FileDialog.FILE_MODE_SAVE_FILE,"open":FileDialog.FILE_MODE_OPEN_FILE,"import":FileDialog.FILE_MODE_OPEN_FILES,"variant":FileDialog.FILE_MODE_OPEN_FILE,"sequence":FileDialog.FILE_MODE_OPEN_DIR}[kind]
+	d.file_mode={"audio":FileDialog.FILE_MODE_OPEN_FILE,"save":FileDialog.FILE_MODE_SAVE_FILE,"open":FileDialog.FILE_MODE_OPEN_FILE,"import":FileDialog.FILE_MODE_OPEN_FILES,"variant":FileDialog.FILE_MODE_OPEN_FILE,"sequence":FileDialog.FILE_MODE_OPEN_DIR}[kind]
 	if kind in ["save","open"]:
 		d.filters=PackedStringArray(["*.json ; Anchor"])
 		if kind=="save": d.current_file="character.anchor.json"
+	elif kind=="audio": d.filters=PackedStringArray(["*.mp3 ; MP3"])
 	elif kind=="import": d.filters=PackedStringArray(["*.png,*.jpg,*.jpeg,*.webp,*.psd ; Images and PSD"])
 	elif kind!="sequence": d.filters=PackedStringArray(["*.png,*.jpg,*.jpeg,*.webp ; Images"])
-	d.title={"save":"保存工程","open":"打开工程","import":"导入图层","variant":"添加贴图","sequence":"选择序列输出目录"}[kind]
+	d.title={"audio":"选择片段参考音频（MP3）","save":"保存工程","open":"打开工程","import":"导入图层","variant":"添加贴图","sequence":"选择序列输出目录"}[kind]
 	d.canceled.connect(close_dialog.bind(d))
 	d.files_selected.connect(func(paths):
 		close_dialog(d)
@@ -598,7 +657,15 @@ func close_dialog(d):
 	dialog_open=false
 
 func file_action(kind,path):
-	if kind=="save":
+	if kind=="audio":
+		var sound=AudioStreamMP3.load_from_file(path)
+		if not sound or sound.get_length()<=0:
+			refresh("音频无法读取")
+			return
+		remember()
+		r.clips[r.current].guide=Marshalls.raw_to_base64(sound.data)
+		refresh("已嵌入参考音频 · 空格试听，Shift+Delete 移除，仅用于编辑预览")
+	elif kind=="save":
 		if not path.ends_with(".json"): path+=".anchor.json"
 		var f=FileAccess.open(path+".tmp",FileAccess.WRITE)
 		if not f:
@@ -710,6 +777,7 @@ func test():
 	get_tree().quit(0 if result else 1)
 
 func layer_value(key,value,i):
+	stage.multi.clear()
 	remember()
 	r.layers[i][key]=value
 	refresh()
@@ -996,6 +1064,7 @@ func track_name():
 	return {"p":"点 %d · 位置"%(stage.active+1),"variant":"贴图","opacity":"透明度"}[channel]
 
 func curve_name():
+	if subject()==null: return "线性 · 全身"
 	if channel=="variant": return "阶跃"
 	if channel=="pose": return "线性 · 全身"
 	if curve is Array: return "贝塞尔曲线"

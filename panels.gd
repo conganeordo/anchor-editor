@@ -6,6 +6,7 @@ var e:
 var tree=Tree.new()
 var scroller=ScrollContainer.new()
 var inspector=VBoxContainer.new()
+var tab=0
 var building=false
 var stale=true
 var collapsed={}
@@ -18,6 +19,7 @@ func setup(owner):
 	owner.theme=Theme.new()
 	owner.theme.default_font=owner.font
 	owner.theme.default_font_size=14
+	style_theme(owner.theme)
 	owner.add_child(tree)
 	owner.add_child(search)
 	search.placeholder_text="搜索图层或组"
@@ -162,7 +164,8 @@ func update():
 		item.set_metadata(0,j)
 		item.set_text(0,l.title)
 		item.set_icon(0,l.assets[l.variant].tex)
-		item.set_icon_max_width(0,20)
+		item.set_icon_max_width(0,16)
+		item.set_custom_color(0,Color('70ebc8') if j==prev_layer else (Color('dbe3ef') if l.visible else Color('7a8495')))
 		item.set_tooltip_text(0,l.title)
 		for col in [1,2]:
 			item.set_cell_mode(col,TreeItem.CELL_MODE_CHECK)
@@ -194,48 +197,67 @@ func build_inspector():
 		button(inspector,"精确变换  ·  位置 / 缩放 / 旋转",e.transform_dialog)
 		field("透明度 %",roundi(l.get("opacity",1.0)*100),e.change_opacity)
 		h=row()
-		button(h,"生成网格",e.mesh_dialog)
-		button(h,"顶点",e.mesh_tool.bind(3),e.tool==3)
-		button(h,"笔刷",e.mesh_tool.bind(4),e.tool==4)
-		if l.has("weights"):
-			h=row()
-			button(h,"平滑",e.smooth_weights)
-			button(h,"防翻转",e.layer_value.bind("protect",not l.get("protect",false),i),l.get("protect",false))
-			button(h,"镜像",e.mirror_toggle,e.mirror)
-		h=row()
-		button(h,"保存套装",e.skin_dialog)
-		var skins=e.r.skin_names()
-		if not skins.is_empty():
-			var skin=OptionButton.new()
-			h.add_child(skin)
-			skin.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-			skin.fit_to_longest_item=false
-			skin.add_item("应用套装")
-			for title in skins: skin.add_item(title)
-			skin.item_selected.connect(func(k):
-				if k>0 and not e.exporting: e.apply_skin(skins[k-1]))
-		heading("效果堆栈")
-		h=row()
-		var options=OptionButton.new()
-		options.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		options.fit_to_longest_item=false
-		h.add_child(options)
-		for name in e.r.Effects.types(): options.add_item(name)
-		button(h,"＋ 添加",func(): e.add_effect(options.get_item_text(options.selected)))
-		var stack=l.get("effects",[])
-		for j in stack.size():
-			h=row()
-			var fx=stack[j]
-			button(h,fx.id if fx.id in e.r.Effects.types() else "缺失",e.effect_form.bind(j),fx.enabled)
-			button(h,"开关",e.effect_action.bind(j,"toggle"))
-			button(h,"↑",e.effect_action.bind(j,"up"))
-			button(h,"×",e.effect_action.bind(j,"remove"))
-		heading("绑定点  ·  "+str(l.ids.size()))
-		for k in l.ids:
-			var a=e.r.points[k]
-			button(inspector,("◆  " if a.fixed else "○  ")+a.get("title","锚点 "+str(k+1)),e.focus_point.bind(k),k==e.stage.active)
+		for idx in 3: button(h,["绑定","网格","效果"][idx],show_tab.bind(idx),tab==idx)
+		if tab==1:
+			mesh_panel(l,i)
+		elif tab==2:
+			effects_panel(l)
+		else:
+			binding_panel(l)
 	else:
 		heading("拖入图片或从文件导入")
+	workspace()
+
+func show_tab(index):
+	tab=index
+	scroller.scroll_vertical=0
+	stale=true
+
+func mesh_panel(l,i):
+	var h=row()
+	button(h,"生成网格",e.mesh_dialog)
+	button(h,"顶点",e.mesh_tool.bind(3),e.tool==3)
+	button(h,"笔刷",e.mesh_tool.bind(4),e.tool==4)
+	if l.has("weights"):
+		h=row()
+		button(h,"平滑",e.smooth_weights)
+		button(h,"防翻转",e.layer_value.bind("protect",not l.get("protect",false),i),l.get("protect",false))
+		button(h,"镜像",e.mirror_toggle,e.mirror)
+func effects_panel(l):
+	var h=row()
+	button(h,"保存套装",e.skin_dialog)
+	var skins=e.r.skin_names()
+	if not skins.is_empty():
+		var skin=OptionButton.new()
+		h.add_child(skin)
+		skin.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		skin.fit_to_longest_item=false
+		skin.add_item("应用套装")
+		for title in skins: skin.add_item(title)
+		skin.item_selected.connect(func(k):
+			if k>0 and not e.exporting: e.apply_skin(skins[k-1]))
+	heading("效果堆栈")
+	h=row()
+	var options=OptionButton.new()
+	options.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	options.fit_to_longest_item=false
+	h.add_child(options)
+	for name in e.r.Effects.types(): options.add_item(name)
+	button(h,"＋ 添加",func(): e.add_effect(options.get_item_text(options.selected)))
+	var stack=l.get("effects",[])
+	for j in stack.size():
+		h=row()
+		var fx=stack[j]
+		button(h,fx.id if fx.id in e.r.Effects.types() else "缺失",e.effect_form.bind(j),fx.enabled)
+		button(h,"开关",e.effect_action.bind(j,"toggle"))
+		button(h,"↑",e.effect_action.bind(j,"up"))
+		button(h,"×",e.effect_action.bind(j,"remove"))
+func binding_panel(l):
+	heading("绑定点  ·  "+str(l.ids.size()))
+	for k in l.ids:
+		var a=e.r.points[k]
+		button(inspector,("◆  " if a.fixed else "○  ")+a.get("title","锚点 "+str(k+1)),e.focus_point.bind(k),k==e.stage.active)
+func workspace():
 	var id=e.stage.active
 	if id>=0:
 		var a=e.r.points[id]
@@ -253,3 +275,29 @@ func build_inspector():
 	button(h,"吸附 8px",e.toggle_snap,e.snap)
 	button(h,"背景",e.cycle_bg)
 	button(h,"恢复",e.recover)
+func surface(hex_color,radius=5):
+	var style=StyleBoxFlat.new()
+	style.bg_color=Color(hex_color)
+	style.set_corner_radius_all(radius)
+	style.content_margin_left=6
+	style.content_margin_right=6
+	style.content_margin_top=4
+	style.content_margin_bottom=4
+	return style
+
+func style_theme(theme):
+	for type in ["Button","OptionButton"]:
+		for state in ["normal","hover","pressed","hover_pressed","disabled"]:
+			var color={"normal":"293140","hover":"38455a","pressed":"214e49","hover_pressed":"285f55","disabled":"202631"}[state]
+			theme.set_stylebox(state,type,surface(color))
+		theme.set_color("font_color",type,Color("dce4f1"))
+		theme.set_color("font_pressed_color",type,Color("72efc6"))
+		theme.set_color("font_hover_pressed_color",type,Color("96ffdb"))
+	for state in ["selected","selected_focus"]:
+		theme.set_stylebox(state,"Tree",surface("21443f"))
+	theme.set_stylebox("hovered","Tree",surface("283344"))
+	theme.set_stylebox("panel","Tree",surface("171d27"))
+	theme.set_stylebox("title_button_normal","Tree",surface("242b38",2))
+	theme.set_stylebox("normal","LineEdit",surface("111720"))
+	theme.set_color("font_color","LineEdit",Color("d8e5f0"))
+	theme.set_color("font_placeholder_color","LineEdit",Color("8e9db3"))
