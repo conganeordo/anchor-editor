@@ -1,5 +1,6 @@
 extends Control
 
+const Welcome=preload("res://welcome.gd")
 const Demo=preload("res://demo.gd")
 const Rig=preload("res://rig.gd")
 const Doc=preload("res://document.gd")
@@ -74,9 +75,27 @@ func _ready():
 	stage.active=4
 	refresh()
 	if not session.recovery_entries().is_empty() and "--capture" not in OS.get_cmdline_user_args(): refresh("有自动保存的工程，点右侧「恢复」可打开")
+	startup_file(OS.get_cmdline_user_args())
 	if "--compare" in OS.get_cmdline_user_args(): call_deferred("compare")
 	if "--test" in OS.get_cmdline_user_args(): call_deferred("test")
 	if "--capture" in OS.get_cmdline_user_args(): call_deferred("capture")
+
+func startup_file(args):
+	for flag in ["--open","--template"]:
+		var i=args.find(flag)
+		if i<0 or i+1>=args.size(): continue
+		var path=args[i+1]
+		if not FileAccess.file_exists(path):
+			refresh("文件不存在 · "+path)
+			return false
+		var project=Doc.decode(FileAccess.get_file_as_string(path))
+		if project==null:
+			refresh("工程格式无效 · "+path)
+			return false
+		reset_doc(project,path if flag=="--open" else "")
+		refresh("已打开 "+path.get_file()+(" 的副本  ·  空格播放" if flag=="--template" else ""))
+		return true
+	return false
 
 func capture():
 	await RenderingServer.frame_post_draw
@@ -155,6 +174,7 @@ func reset_doc(next,file="",unsaved=false):
 	playing=false
 	timer=0
 	session.reset(file,unsaved)
+	Welcome.add(file)
 	panels.search.clear()
 	panels.collapsed.clear()
 	panels.tab=0
@@ -286,7 +306,7 @@ func _draw():
 	draw_circle(Vector2(30,27),12,MINT,false,3,true)
 	draw_circle(Vector2(30,27),4,MINT)
 	label_at(53,35,"ANCHOR",LIGHT,21)
-	label_at(154,34,"0.9",MUTED,13)
+	btn(151,12,64,"F1 帮助",show_help,false,32,true)
 	btn(223,12,62,"空白",func(): confirm_change(func(): reset_doc(Rig.new())))
 	btn(292,12,62,"示例",func(): confirm_change(func(): reset_doc(Demo.make())))
 	btn(361,12,62,"打开",func(): browse("open"))
@@ -321,7 +341,10 @@ func _draw():
 	timeline.queue_redraw()
 	rect(Rect2(0,h-33,w,33),DARK)
 	label_at(17,h-11,message,MINT,13,w-260)
-	label_at(w-211,h-11,"兼容模式   /   ANCHOR  0.9",MUTED,12)
+	label_at(w-211,h-11,"兼容模式   /   ANCHOR  预览版",MUTED,12)
+
+func show_help():
+	Welcome.show(self)
 
 func timeline_x(t):
 	return timeline.px(t)
@@ -690,6 +713,7 @@ func _unhandled_key_input(e):
 			KEY_O: browse("open")
 		return
 	match e.keycode:
+		KEY_F1: show_help()
 		KEY_SPACE: toggle_play()
 		KEY_K: timeline.insert_key()
 		KEY_A: set_tool(1)
@@ -789,6 +813,7 @@ func file_action(kind,path):
 		if not session.save(r,path):
 			refresh(session.error)
 			return
+		Welcome.add(path)
 		refresh("已保存 "+path)
 		if after.is_valid(): after.call_deferred()
 	elif kind=="open":
