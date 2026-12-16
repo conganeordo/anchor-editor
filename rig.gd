@@ -15,11 +15,24 @@ var fps:
 
 func poses():
 	var result=[]
-	for c in clips.values(): result.append_array(c.keys.values())
+	for c in clips.values():
+		result.append_array(c.keys.values())
+		if c.has("rest"): result.append(c.rest)
 	return result
+
+# Even an unkeyed clip needs a reproducible starting pose when independent
+# property tracks appear, or when a different clip becomes active.
+func ensure_rest(previous=null):
+	var clip=clips[current]
+	if clip.has("rest"): return
+	if previous==null:
+		clip.rest=pose()
+	else:
+		clip.rest=previous.duplicate(true)
 
 func duplicate_clip(title):
 	if title.is_empty() or clips.has(title): return false
+	ensure_rest()
 	var c=clips[current].duplicate(true)
 	c.title=title
 	clips[title]=c
@@ -69,16 +82,35 @@ func restore(s):
 
 func sample(t):
 	cursor=t
-	if not keys.is_empty(): sample_base(t)
-	var moved=false
-	for obj in points+layers:
-		if obj.has("base_opacity"): obj.opacity=obj.base_opacity
-		var tracks=obj.get("tracks",{}).get(current,{})
+	var c=clips[current]
+	if not keys.is_empty():
+		sample_base(t)
+	elif c.has("rest"):
+		restore(c.rest)
+	elif clips.size()>1 or (points+layers).any(func(obj): return obj.get("tracks",{}).has(current)):
+		ensure_rest()
+	var targets={}
+	for i in points.size():
+		var track=Motion.track(points[i],current,"p")
+		if not track.is_empty(): targets[i]=Motion.sample(track,t)
+	for l in layers:
+		if l.has("base_opacity"): l.opacity=l.base_opacity
+		var tracks=l.get("tracks",{}).get(current,{})
 		for prop in tracks:
-			if tracks[prop].is_empty(): continue
-			obj[prop]=Motion.sample(tracks[prop],t)
-			if prop=="p": moved=true
-	if moved: solve(-1,Vector2.ZERO)
+			if not tracks[prop].is_empty(): l[prop]=Motion.sample(tracks[prop],t)
+	apply_targets(targets)
+
+func apply_targets(targets):
+	if targets.is_empty(): return
+	var pairs=edges()
+	var held={}
+	for i in targets:
+		points[i].p=targets[i]
+		held[i]=true
+	# Hold animated pins while their neighbours catch up. Release them only
+	# for the final pass so an impossible request cannot stretch a rigid limb.
+	if mode!=2: project(pairs,64,held)
+	project([] if mode==2 else pairs,48)
 
 func sample_base(t):
 	var frames=keys.keys()
@@ -128,7 +160,7 @@ func solve(id,target):
 			if absf(axis.normalized().cross(points[mid].p-a))<0.01:
 				points[mid].p+=axis.normalized().orthogonal()*minf(2.0,f[2]*0.1)
 	points[id].p=target
-	project(pairs,32,id)
+	project(pairs,32,{id:true})
 	if mode==2:
 		project([],8)
 		return
@@ -155,12 +187,12 @@ func neighbors(id):
 			if other not in ids: ids.append(other)
 	return ids
 
-func project(pairs,iterations,held=-1):
+func project(pairs,iterations,held={}):
 	var mobility=[]
 	var joints=[]
 	for i in points.size():
 		var a=points[i]
-		mobility.append(0.0 if a.fixed or i==held else 1.0/a.get("mass",1.0))
+		mobility.append(0.0 if a.fixed or held.has(i) else 1.0/a.get("mass",1.0))
 		if a.has("hinge") or a.has("rail"): joints.append(i)
 	for step in iterations:
 		var error=0.0

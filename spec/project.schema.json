@@ -147,6 +147,42 @@
           "type": "string",
           "contentEncoding": "base64",
           "contentMediaType": "audio/mpeg"
+        },
+        "rest": {
+          "type": "object",
+          "properties": {
+            "p": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "x": {
+                    "type": "number"
+                  },
+                  "y": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "x",
+                  "y"
+                ]
+              },
+              "minItems": 0
+            },
+            "v": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "minItems": 0
+            }
+          },
+          "required": [
+            "p",
+            "v"
+          ]
         }
       },
       "required": [

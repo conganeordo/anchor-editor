@@ -1,13 +1,13 @@
 extends RefCounted
 
 # Keep the interchange data readable without Godot's Variant decoder.
-static func map_values(v,writing):
+static func map_values(v,writing,field=""):
 	if writing and v is Vector2:
 		return {"x":v.x,"y":v.y}
 	if v is Dictionary:
-		if not writing and v.size()==2 and v.get("x") is float and v.get("y") is float:
+		if not writing and field!="skins" and v.size()==2 and v.get("x") is float and v.get("y") is float:
 			return Vector2(v.x,v.y)
-		for key in v.keys(): v[key]=map_values(v[key],writing)
+		for key in v.keys(): v[key]=map_values(v[key],writing,key)
 	elif v is Array:
 		for i in v.size(): v[i]=map_values(v[i],writing)
 	elif not writing and v is float and absf(v)<2147483648 and v==floor(v):
@@ -24,6 +24,7 @@ static func encode(r):
 	for c in r.clips.values():
 		var item={"title":c.title,"length":c.length,"fps":c.fps,"events":c.events.duplicate(true),"frames":[]}
 		if c.has('guide'): item.guide=c.guide
+		if c.has('rest'): item.rest=c.rest.duplicate(true)
 		for f in c.keys:
 			item.frames.append({"frame":f,"pose":c.keys[f].duplicate(true)})
 		data.clips.append(item)
@@ -94,6 +95,11 @@ static func decode(content):
 		if c.has("guide"):
 			if not c.guide is String: return null
 			r.clips[r.current].guide=c.guide
+		if c.has("rest"):
+			if not valid_pose(r,c.rest): return null
+			r.clips[r.current].rest=c.rest
+		elif list.size()>1 or (r.points+r.layers).any(func(obj): return obj.get("tracks") is Dictionary and obj.tracks.has(c.title)):
+			r.ensure_rest()
 		if not read_frames(r,c.frames): return null
 	r.current=d.get("current","主动画")
 	if not r.clips.has(r.current): return null
@@ -109,11 +115,16 @@ static func read_frames(r,frames):
 		if not k is Dictionary or not k.get("frame") is int or not k.get("pose") is Dictionary: return null
 		if k.frame<0 or k.frame>r.duration: return null
 		var s=k.pose
-		if not s.get("p") is Array or not s.get("v") is Array or s.p.size()!=r.points.size() or s.v.size()!=r.layers.size(): return null
-		for p in s.p:
-			if not p is Vector2: return null
-		for i in s.v.size():
-			if not s.v[i] is int or s.v[i]<0 or s.v[i]>=r.layers[i].assets.size(): return null
+		if not valid_pose(r,s): return false
 		if r.keys.has(k.frame): return null
 		r.keys[k.frame]=s
+	return true
+
+static func valid_pose(r,s):
+	if not s is Dictionary or not s.get("p") is Array or not s.get("v") is Array: return false
+	if s.p.size()!=r.points.size() or s.v.size()!=r.layers.size(): return false
+	for p in s.p:
+		if not p is Vector2 or not p.is_finite(): return false
+	for i in s.v.size():
+		if not s.v[i] is int or s.v[i]<0 or s.v[i]>=r.layers[i].assets.size(): return false
 	return true

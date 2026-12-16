@@ -11,3 +11,13 @@ $ErrorActionPreference = 'Continue'
 $output = & $Godot --headless --path . --quit-after 200 -- --test 2>&1
 $output
 if ($LASTEXITCODE -or ($output -match 'ERROR:') -or !($output -match 'ANCHOR TEST true')) { throw "Anchor regression failure" }
+
+# Independent regression programs run in fresh processes. A script load error
+# can leave Godot with exit code 0, so also require a positive completion marker.
+foreach ($case in @('motion_regression')) {
+    $report = & $Godot --headless --path . --script "res://tests/$case.gd" 2>&1
+    $report
+    if ($LASTEXITCODE -or ($report -match 'ERROR:|^FAIL ') -or !($report -match '^PASS ')) {
+        throw "Regression failed: $case"
+    }
+}

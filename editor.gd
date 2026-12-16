@@ -151,7 +151,19 @@ func fit_keys():
 		while s.p.size()<r.points.size(): s.p.append(r.points[s.p.size()].p)
 		while s.v.size()<r.layers.size(): s.v.append(0)
 
+func ensure_record_base():
+	if r.clips[r.current].has("rest"): return
+	if history.is_empty():
+		r.ensure_rest()
+		return
+	var prev=history.back()
+	if prev[0].size()!=r.points.size() or prev[1].size()!=r.layers.size() or prev[7]!=r.current:
+		r.ensure_rest()
+		return
+	r.ensure_rest({"p":prev[0].map(func(a):return a.p),"v":prev[1].map(func(l):return l.variant)})
+
 func record():
+	ensure_record_base()
 	frame=round(frame)
 	var obj=subject()
 	if obj!=null:
@@ -1232,6 +1244,7 @@ func save_skin(title):
 
 func apply_skin(title):
 	remember()
+	if auto_key: ensure_record_base()
 	var t=int(round(frame))
 	for i in r.layers.size():
 		var l=r.layers[i]
