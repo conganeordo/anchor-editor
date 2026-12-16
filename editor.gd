@@ -382,16 +382,44 @@ func remove_layer():
 	var i=stage.selected
 	if i<0 or r.layers[i].get('locked',false): return
 	remember()
+	timeline.reset()
+	var linked=r.layers[i].ids.duplicate()
 	r.layers.remove_at(i)
 	for s in r.poses(): s.v.remove_at(i)
-	for k in range(r.points.size()-1,-1,-1):
-		if not r.layers.any(func(l): return k in l.ids): drop_point(k)
+	Bindings.prune_hinges(r,linked)
+	linked.sort()
+	linked.reverse()
+	for k in linked:
+		if Bindings.owners(r,k).is_empty(): drop_point(k)
 	select(mini(i,r.layers.size()-1))
 	refresh()
 
-func drop_point(k):
+const Bindings=preload("res://bindings.gd")
+
+func edit_binding(split):
+	var i=stage.selected
+	var id=stage.active
+	if id<0 or i<0 or id not in r.layers[i].ids: return
+	if r.layers[i].get("locked",false):
+		refresh("请先解锁图层")
+		return
+	if Bindings.owners(r,id).size()<2: return
+	remember()
+	timeline.reset()
 	stage.multi.clear()
-	var old=r.points[k].p
+	if split:
+		stage.active=Bindings.split(r,i,id)
+		refresh("已拆分为独立点，保留各个片段的姿势和位置轨道")
+	else:
+		Bindings.unbind(r,r.layers[i],id)
+		Bindings.prune_hinges(r,[id])
+		stage.active=-1
+		refresh("已解除本层绑定，其他图层仍然相连")
+
+func drop_point(k):
+	timeline.reset()
+	stage.multi.clear()
+	for layer in r.layers: Bindings.unbind(r,layer,k)
 	r.points.remove_at(k)
 	for a in r.points:
 		if not a.has("hinge"): continue
@@ -401,17 +429,29 @@ func drop_point(k):
 				if a.hinge[i]>k: a.hinge[i]-=1
 	for s in r.poses(): s.p.remove_at(k)
 	for l in r.layers:
-		var j=l.ids.find(k)
-		if j>=0:
-			if l.ids.size()==1:
-				l.origin=old-l.size/2-(l.local[j]-l.size/2).rotated(l.get("angle",0.0)+deg_to_rad(l.get("turn",0.0)))*l.get("magnify",1.0)
-			l.ids.remove_at(j)
-			l.local.remove_at(j)
 		for i in l.ids.size():
 			if l.ids[i]>k: l.ids[i]-=1
 
 func remove_point():
-	if locked_point(stage.active): return
+	if stage.active<0 or locked_point(stage.active): return
+	if Bindings.owners(r,stage.active).size()>1:
+		dialog_open=true
+		playing=false
+		var d=ConfirmationDialog.new()
+		d.title="删除共享锚点"
+		d.dialog_text="将从 %d 个图层中删除此锚点及其位置轨道。\n只想断开当前层时，请取消后点「仅解除本层」。"%Bindings.owners(r,stage.active).size()
+		d.ok_button_text="从所有层删除"
+		d.cancel_button_text="取消"
+		add_child(d)
+		d.canceled.connect(close_dialog.bind(d))
+		d.confirmed.connect(func():
+			close_dialog(d)
+			delete_selected_pin())
+		d.popup_centered()
+		return
+	delete_selected_pin()
+
+func delete_selected_pin():
 	remember()
 	drop_point(stage.active)
 	stage.active=-1
@@ -928,6 +968,7 @@ func duplicate_layer():
 	var i=stage.selected
 	if i<0: return
 	remember()
+	timeline.reset()
 	var l=r.layers[i].duplicate(true)
 	l.title+=" 副本"
 	l.locked=false

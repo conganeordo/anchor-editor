@@ -274,6 +274,15 @@ func workspace():
 		button(h,"已固定" if a.fixed else "固定",e.fix.bind(id),a.fixed)
 		button(h,"删除",e.remove_point)
 		button(inspector,"关节角度 / 方向 / 权重 / 滑轨",e.joint_dialog)
+		var owners=e.Bindings.owners(e.r,id)
+		if owners.size()>1:
+			heading("共享此点的图层 · "+str(owners.size()))
+			if e.stage.selected in owners:
+				h=row()
+				button(h,"拆为独立点",e.edit_binding.bind(true))
+				button(h,"仅解除本层",e.edit_binding.bind(false))
+			for j in owners:
+				button(inspector,e.r.layers[j].title,choose_owner.bind(j,id),j==e.stage.selected)
 	heading("超出可达范围")
 	var h=row()
 	for j in 3: button(h,["限制","联动","拉伸"][j],e.set_mode.bind(j),e.r.mode==j)
@@ -282,6 +291,11 @@ func workspace():
 	button(h,"吸附 8px",e.toggle_snap,e.snap)
 	button(h,"背景",e.cycle_bg)
 	button(h,"恢复",e.recovery_dialog)
+func choose_owner(index,id):
+	e.select(index)
+	e.focus_point(id)
+	tree.ensure_cursor_is_visible()
+
 func surface(hex_color,radius=5):
 	var style=StyleBoxFlat.new()
 	style.bg_color=Color(hex_color)

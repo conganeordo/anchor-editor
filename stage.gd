@@ -31,7 +31,7 @@ func nearest(p):
 	var dist=15/zoom
 	for i in rig.points.size():
 		var d=p.distance_to(rig.points[i].p)
-		if d<dist:
+		if d<dist or (best>=0 and is_equal_approx(d,dist) and i==active):
 			best=i
 			dist=d
 	return best

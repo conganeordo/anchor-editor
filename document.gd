@@ -72,7 +72,7 @@ static func decode(content):
 			if l.get(prop,1)<0.01 or l.get(prop,1)>100: return null
 		if not l.get("ids") is Array or not l.get("local") is Array or l.ids.size()!=l.local.size(): return null
 		for i in l.ids.size():
-			if not l.ids[i] is int or l.ids[i]<0 or l.ids[i]>=r.points.size() or not l.local[i] is Vector2: return null
+			if not l.ids[i] is int or l.ids.find(l.ids[i])!=i or l.ids[i]<0 or l.ids[i]>=r.points.size() or not l.local[i] is Vector2: return null
 		if not l.get("assets") is Array or not l.get("variant") is int or l.variant<0 or l.variant>=l.assets.size(): return null
 		if l.has("asset_names"):
 			if not l.asset_names is Array or l.asset_names.size()!=l.assets.size(): return null
