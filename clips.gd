@@ -1,0 +1,96 @@
+extends RefCounted
+## Clip edits include the separate tracks held by every layer and pin.
+const Motion=preload("res://motion.gd")
+const Render=preload("res://render_settings.gd")
+
+static func suggested(r):
+	var i=r.clips.size()+1
+	while r.clips.has("动画 %d"%i): i+=1
+	return "动画 %d"%i
+
+static func name_error(r,title):
+	if title.is_empty(): return "片段名不能为空"
+	if r.clips.has(title): return "已经有同名片段"
+	return ""
+
+static func create(r,title,copy):
+	if name_error(r,title)!="": return false
+	if copy: return r.duplicate_clip(title)
+	r.ensure_rest()
+	var base=r.clips[r.current]
+	var item=Motion.clip(title,base.length,base.fps)
+	item.rest=base.rest.duplicate(true)
+	r.clips[title]=item
+	r.current=title
+	return true
+
+static func rename(r,title):
+	if name_error(r,title)!="": return false
+	var replacement={}
+	for key in r.clips:
+		var item=r.clips[key]
+		if key==r.current: item.title=title
+		replacement[item.title]=item
+	for obj in r.points+r.layers:
+		var tracks=obj.get("tracks",{})
+		if tracks.has(r.current):
+			tracks[title]=tracks[r.current]
+			tracks.erase(r.current)
+	r.clips=replacement
+	r.current=title
+	return true
+
+static func remove(r):
+	if r.clips.size()<2: return false
+	var index=r.clips.keys().find(r.current)
+	for obj in r.points+r.layers:
+		if obj.has("tracks"):
+			obj.tracks.erase(r.current)
+			if obj.tracks.is_empty(): obj.erase("tracks")
+	r.clips.erase(r.current)
+	r.current=r.clips.keys()[mini(index,r.clips.size()-1)]
+	return true
+
+static func lanes(r):
+	var all=[r.clips[r.current].events]
+	for obj in r.points+r.layers:
+		for arr in obj.get("tracks",{}).get(r.current,{}).values(): all.append(arr)
+	return all
+
+static func map_frame(t,old_length,length):
+	return roundi(float(t)*length/old_length)
+
+# Validate the entire operation before creating a history entry or touching a key.
+static func plan(r,length,fps,scale):
+	if length<1 or length>1000000 or fps<1 or fps>240: return {"error":"结束帧范围 1–1000000，帧率范围 1–240"}
+	var target={}
+	var sets=[r.keys.keys()]
+	for lane in lanes(r): sets.append(lane.map(func(k):return k.t))
+	for times in sets:
+		var occupied={}
+		for t in times:
+			var next=map_frame(t,r.duration,length) if scale else t
+			if next>length: return {"error":"第 %d 帧超出新时长，可改用等比变速"%t}
+			if occupied.has(next) and occupied[next]!=t:
+				return {"error":"第 %d 和 %d 帧会重叠，请增加片段时长"%[occupied[next],t]}
+			occupied[next]=t
+			target[t]=next
+	var settings=Render.get_for(r)
+	if scale:
+		settings.start=map_frame(settings.start,r.duration,length)
+		settings.until=map_frame(settings.until,r.duration,length) if settings.until>0 else 0
+		if settings.until==0 and Render.get_for(r).until>0:
+			return {"error":"缩放后导出范围为空，请先重置导出范围"}
+	if Render.validate(settings,length)!="": return {"error":"导出范围超出新时长或缩放后为空，请先重置导出范围"}
+	return {"target":target,"render":settings,"length":length,"fps":fps}
+
+static func apply(r,change):
+	var clip=r.clips[r.current]
+	var keys={}
+	for t in clip.keys: keys[change.target[t]]=clip.keys[t]
+	clip.keys=keys
+	for lane in lanes(r):
+		for key in lane: key.t=change.target[key.t]
+	if clip.has("render"): clip.render=change.render
+	clip.length=change.length
+	clip.fps=change.fps

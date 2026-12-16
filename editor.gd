@@ -125,7 +125,7 @@ func refresh(msg=""):
 	queue_redraw()
 
 func snapshot():
-	return [r.points.duplicate(true),r.layers.duplicate(true),r.clips.duplicate(true),r.mode,frame,stage.selected,stage.active,r.current]
+	return [r.points.duplicate(true),r.layers.duplicate(true),r.clips.duplicate(true),r.mode,frame,stage.selected,stage.active,r.current,animating,channel]
 
 func remember():
 	playing=false
@@ -143,6 +143,8 @@ func back(src,dst):
 	r.layers=s[1]
 	r.clips=s[2]
 	r.current=s[7]
+	animating=s[8]
+	channel=s[9]
 	r.mode=s[3]
 	frame=s[4]
 	select(s[5])
@@ -717,7 +719,7 @@ func file_action(kind,path):
 			return
 		remember()
 		r.clips[r.current].guide=Marshalls.raw_to_base64(sound.data)
-		refresh("已嵌入参考音频 · 空格试听，Shift+Delete 移除，仅用于编辑预览")
+		refresh("已嵌入参考音频 · 空格试听，Shift+Delete 移除，可随 MP4 导出")
 	elif kind=="save":
 		if not path.ends_with(".json"): path+=".anchor.json"
 		r.cursor=frame
@@ -1210,54 +1212,108 @@ func copy_key():
 func paste_key():
 	timeline.paste_keys()
 
-func clip_menu():
+const Clips=preload("res://clips.gd")
+
+func switch_clip(title,t=0):
+	playing=false
+	guide.stop()
+	guide_id=""
+	r.current=title
+	timeline.reset()
+	channel="pose"
+	animating=true
+	seek(t)
+
+func clip_menu(creating=false):
 	playing=false
 	var menu=PopupMenu.new()
+	menu.name="ClipMenu"
 	add_child(menu)
-	for title in r.clips:
-		menu.add_radio_check_item(title)
-		menu.set_item_checked(menu.item_count-1,title==r.current)
+	var titles=r.clips.keys()
+	if not creating:
+		for i in titles.size():
+			menu.add_radio_check_item(titles[i],i)
+			menu.set_item_checked(i,titles[i]==r.current)
+		menu.add_separator()
+	var n=titles.size()
+	menu.add_item("新建空白片段",n)
+	menu.add_item("复制当前片段",n+1)
+	if not creating:
+		menu.add_item("重命名当前片段",n+2)
+		menu.add_item("等比变速…",n+3)
+		menu.add_item("删除当前片段…",n+4)
+		menu.set_item_disabled(menu.item_count-1,n==1)
 	menu.id_pressed.connect(func(index):
-		r.current=r.clips.keys()[index]
-		timeline.reset()
-		seek(0))
+		if index<n: switch_clip(titles[index])
+		else: manage_clip.call_deferred(index-n))
 	menu.popup_hide.connect(menu.queue_free)
-	var loc=get_screen_transform()*Vector2(630,size.y-timeline_height+42)
+	var loc=get_screen_transform()*Vector2(752 if creating else 630,size.y-timeline_height+42)
 	menu.position=Vector2i(loc)
 	menu.popup()
 
 func new_clip():
-	form("复制当前片段",{"片段名":"动画 %d"%(r.clips.size()+1)},func(v):
+	clip_menu(true)
+
+func manage_clip(index):
+	if index==3:
+		clip_settings(true)
+		return
+	if index==4:
+		if r.clips.size()<2: return
+		var d=ConfirmationDialog.new()
+		d.title="删除片段"
+		d.dialog_text="删除「"+r.current+"」及其所有关键帧、事件和参考音频？"
+		d.ok_button_text="删除"
+		d.cancel_button_text="取消"
+		dialog_open=true
+		add_child(d)
+		d.canceled.connect(close_dialog.bind(d))
+		d.confirmed.connect(func():
+			close_dialog(d)
+			remember()
+			Clips.remove(r)
+			switch_clip(r.current)
+			refresh("已删除片段，可用 Ctrl+Z 撤销"))
+		d.popup_centered()
+		return
+	var initial=r.current if index==2 else Clips.suggested(r)
+	form(["从基础姿势新建片段","复制当前片段","重命名片段"][index],{"片段名":initial},func(v):
+		var title=v[0].strip_edges()
+		if index==2 and title==r.current: return
+		var error=Clips.name_error(r,title)
+		if error!="":
+			refresh(error)
+			return
 		remember()
-		if r.duplicate_clip(v[0].strip_edges()): seek(0)
-		else: refresh("片段名重复或为空"))
+		if index==2: Clips.rename(r,title)
+		else: Clips.create(r,title,index==1)
+		switch_clip(title,frame if index==2 else 0)
+		refresh("当前片段 · "+title))
 
 func next_clip():
-	playing=false
 	var titles=r.clips.keys()
-	r.current=titles[(titles.find(r.current)+1)%titles.size()]
-	seek(0)
-	panels.stale=true
+	switch_clip(titles[(titles.find(r.current)+1)%titles.size()])
 
-func clip_settings():
-	form(r.current,{"结束帧":LAST,"帧率":r.fps},func(v):
-		var length=clampi(v[0].to_int(),1,1000000)
-		var times=r.keys.keys()
-		for obj in r.points+r.layers:
-			for arr in obj.get("tracks",{}).get(r.current,{}).values():
-				for k in arr: times.append(k.t)
-		for ev in r.clips[r.current].events: times.append(ev.t)
-		var config=RenderSettings.get_for(r)
-		if RenderSettings.validate(config,length)!="":
-			refresh("导出范围超出新片段，请先在导出设置中点整个片段")
+func clip_settings(scale_keys=false):
+	var title="等比缩放关键帧与事件" if scale_keys else "修改时长 · 保持关键帧位置"
+	if r.clips[r.current].has("guide"): title+="（音频保持原速）"
+	form(title,{"结束帧":LAST,"帧率":r.fps},func(v):
+		if not v.all(func(t):return t.is_valid_int()):
+			refresh("帧数和帧率必须为整数")
 			return
-		if not times.is_empty() and times.max()>length:
-			refresh("请先删除超出新时长的关键帧或事件")
-			return
-		remember()
-		r.clips[r.current].length=length
-		r.clips[r.current].fps=clampi(v[1].to_int(),1,240)
-		seek(frame))
+		retime(v[0].to_int(),v[1].to_int(),scale_keys))
+
+func retime(length,fps,scale_keys):
+	if r.duration==length and r.fps==fps: return
+	var change=Clips.plan(r,length,fps,scale_keys)
+	if change.has("error"):
+		refresh(change.error)
+		return
+	var next=frame*length/float(r.duration) if scale_keys else frame
+	remember()
+	Clips.apply(r,change)
+	switch_clip(r.current,next)
+	refresh("已等比调整片段和导出范围" if scale_keys else "已调整时长与帧率")
 
 func add_event():
 	var events=r.clips[r.current].events
