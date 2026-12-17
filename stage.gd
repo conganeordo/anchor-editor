@@ -110,9 +110,12 @@ func _draw():
 		if line.size()>1: draw_polyline(line,Color(0.65,0.64,1.0,0.8),2/zoom,true)
 	for i in rig.points.size():
 		var a=rig.points[i]
-		var color=Color("ffbf69") if a.fixed else mint
+		var color=Color("ffbf69") if rig.anchored(i) else mint
+		if a.get("locked",false): color=Color("ff818e")
+		if i==active and a.has("parent"):
+			draw_dashed_line(rig.points[a.parent].p,a.p,Color("a69dff"),1.4/zoom,5/zoom)
 		if i==active or i in multi: draw_arc(a.p,13/zoom,0,TAU,36,color,1.6/zoom,true)
 		draw_circle(a.p,8/zoom,Color("17171b"),true,-1,true)
 		draw_circle(a.p,5.4/zoom,color,true,-1,true)
-		if a.fixed: draw_rect(Rect2(a.p-Vector2.ONE*2.6/zoom,Vector2.ONE*5.2/zoom),Color("17171b"))
+		if a.fixed or a.get("locked",false): draw_rect(Rect2(a.p-Vector2.ONE*2.6/zoom,Vector2.ONE*5.2/zoom),Color("17171b"))
 		else: draw_circle(a.p,2.6/zoom,Color("17171b"))

@@ -23,7 +23,7 @@ Confirm-AnchorResult
 Confirm-AnchorResult
 & $Python tools/compare.py
 Confirm-AnchorResult
-foreach ($case in 'curves', 'variants', 'handles', 'startup', 'workspace') {
+foreach ($case in 'curves', 'variants', 'handles', 'startup', 'workspace', 'direction') {
     $ui = & $Godot --audio-driver Dummy --path . --quit-after 900 --script "res://tests/$case.gd" 2>&1
     $ui
     if ($LASTEXITCODE -or ($ui -match 'ERROR:|^FAIL ') -or !($ui -match '^PASS ')) {

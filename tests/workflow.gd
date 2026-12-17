@@ -155,7 +155,7 @@ func run():
 	if not failures.is_empty():
 		await finish()
 		return
-	expect(editor.r.points[0].fixed,"root locked")
+	expect(editor.r.points[0].get("locked",false),"root locked")
 	expect(editor.r.layers[1].ids==[0,1] and editor.r.layers[2].ids==[1,2],"correct ordered connections")
 	expect(not editor.r.layers[1].soft and not editor.r.layers[2].soft,"rigidity")
 	phase="pose"

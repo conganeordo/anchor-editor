@@ -60,6 +60,40 @@ func point(p, fixed=false):
 	points.append({"p":p,"fixed":fixed})
 	return points.size()-1
 
+func anchored(i):
+	var a=points[i]
+	return a.fixed or barrier(i)
+
+func barrier(i):
+	var a=points[i]
+	return a.get("locked",false) or a.get("block",false)
+
+func can_parent(id,parent):
+	while parent!=-1:
+		if parent==id or parent<0 or parent>=points.size(): return false
+		parent=points[parent].get("parent",-1)
+	return true
+
+# Resolve displacement once per point, regardless of numbering or selection order.
+# Explicit targets use project coordinates and override inherited displacement.
+func place(targets):
+	var pending=targets.keys()
+	var children={}
+	for i in points.size():
+		var a=points[i]
+		if not a.has("parent") or not a.get("follow",true) or a.get("locked",false) or a.fixed or targets.has(i): continue
+		if not children.has(a.parent): children[a.parent]=[]
+		children[a.parent].append(i)
+	var destinations=targets.duplicate()
+	while not pending.is_empty():
+		var i=pending.pop_back()
+		if points[i].get("locked",false): continue
+		var delta=destinations[i]-points[i].p
+		points[i].p=destinations[i]
+		for child in children.get(i,[]):
+			destinations[child]=points[child].p+delta
+			pending.append(child)
+
 func asset(img):
 	return preload("artwork.gd").make(img)
 
@@ -78,7 +112,8 @@ func pose():
 	return {"p":p,"v":v}
 
 func restore(s):
-	for i in points.size(): points[i].p=s.p[i]
+	for i in points.size():
+		if not points[i].get("locked",false): points[i].p=s.p[i]
 	for i in layers.size(): layers[i].variant=s.v[i]
 
 func sample(t):
@@ -93,7 +128,7 @@ func sample(t):
 	var targets={}
 	for i in points.size():
 		var track=Motion.track(points[i],current,"p")
-		if not track.is_empty(): targets[i]=Motion.sample(track,t)
+		if not track.is_empty() and not points[i].get("locked",false): targets[i]=Motion.sample(track,t)
 	for l in layers:
 		for prop in ["opacity","turn","magnify"]:
 			if l.has("base_"+prop): l[prop]=l["base_"+prop]
@@ -108,13 +143,10 @@ func apply_targets(targets):
 	if targets.size()==1:
 		var id=targets.keys()[0]
 		if Limb.solve(self,pairs,id,targets[id]): return
-	var held={}
-	for i in targets:
-		points[i].p=targets[i]
-		held[i]=true
+	place(targets)
 	# Hold animated pins while their neighbours catch up. Release them only
 	# for the final pass so an impossible request cannot stretch a rigid limb.
-	if mode!=2: project(pairs,64,held)
+	if mode!=2: project(pairs,64,targets)
 	project([] if mode==2 else pairs,48)
 
 func sample_base(t):
@@ -131,6 +163,7 @@ func sample_base(t):
 	if a!=b:
 		var u=Motion.ease_fraction(keys[a].get("curve","linear"),float(t-a)/(b-a))
 		for i in points.size():
+			if points[i].get("locked",false): continue
 			points[i].p=points[i].p.lerp(keys[b].p[i],u)
 		solve(-1,Vector2.ZERO)
 
@@ -146,7 +179,7 @@ func edges():
 # Project pair distances. In follow mode, fixed points resist motion until
 # the target cannot be reached, then the whole connected island translates.
 func solve(id,target):
-	if id>=0 and points[id].fixed: return
+	if id>=0 and (points[id].fixed or points[id].get("locked",false)): return
 	var pairs=edges()
 	if id>=0 and Limb.solve(self,pairs,id,target): return
 	if id<0:
@@ -156,7 +189,7 @@ func solve(id,target):
 	for e in pairs:
 		if id!=e[0] and id!=e[1]: continue
 		var mid=e[0] if id==e[1] else e[1]
-		if points[mid].fixed: continue
+		if anchored(mid) or (points[mid].get("parent",-1)==id and points[mid].get("follow",true)): continue
 		for f in pairs:
 			if mid!=f[0] and mid!=f[1]: continue
 			var root=f[0] if mid==f[1] else f[1]
@@ -166,7 +199,7 @@ func solve(id,target):
 			if axis.length()>=e[2]+f[2] or axis.length()<0.001: continue
 			if absf(axis.normalized().cross(points[mid].p-a))<0.01:
 				points[mid].p+=axis.normalized().orthogonal()*minf(2.0,f[2]*0.1)
-	points[id].p=target
+	place({id:target})
 	project(pairs,32,{id:true})
 	if mode==2:
 		project([],8)
@@ -174,6 +207,8 @@ func solve(id,target):
 	project(pairs,32)
 	if mode==1 and target.distance_to(points[id].p)>1.5:
 		var connected=Limb.component(pairs,id)
+		for i in connected:
+			if barrier(i): return
 		var offset=target-points[id].p
 		for i in connected:
 			points[i].p+=offset
@@ -192,7 +227,7 @@ func project(pairs,iterations,held={}):
 	var joints=[]
 	for i in points.size():
 		var a=points[i]
-		mobility.append(0.0 if a.fixed or held.has(i) else 1.0/a.get("mass",1.0))
+		mobility.append(0.0 if anchored(i) or held.has(i) else 1.0/a.get("mass",1.0))
 		if a.has("hinge") or a.has("rail"): joints.append(i)
 	for step in iterations:
 		var error=0.0
@@ -225,15 +260,15 @@ func project(pairs,iterations,held={}):
 						var wa=mobility[h[0]]
 						var wb=mobility[h[1]]
 						if wa+wb>0:
-							a.p=m.p-left.rotated(-diff*wa/(wa+wb))
-							b.p=m.p+right.rotated(diff*wb/(wa+wb))
+							if wa>0: a.p=m.p-left.rotated(-diff*wa/(wa+wb))
+							if wb>0: b.p=m.p+right.rotated(diff*wb/(wa+wb))
 						elif mobility[i]>0:
 							var chord=b.p-a.p
 							if chord.length()>0.001:
 								var middle=(a.p+b.p)*0.5
 								var half_angle=clampf(angle,h[2],h[3])*PI/360
 								m.p=middle+chord.orthogonal()*0.5*tan(half_angle)
-			if m.has("rail") and not m.fixed:
+			if m.has("rail") and not anchored(i):
 				var axis=Vector2.from_angle(deg_to_rad(m.axis))
 				var shift=m.p-m.rail
 				var move=axis*axis.dot(shift)-shift

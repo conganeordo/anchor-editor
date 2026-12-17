@@ -51,15 +51,14 @@ func _initialize():
 	var r=Demo.make()
 	r.clips.clear()
 	r.mode=0
-	for i in [0,1,2,8,5,11]: r.points[i].fixed=true
 	for j in [2,8]:
 		var side="左" if j==2 else "右"
 		for i in 3: r.points[j+i].title=side+["髋","膝","踝 · 拖这里"][i]
 		var shoe=r.layers[4 if j==2 else 8]
 		shoe.asset_names=["橘色","薄荷绿"]
 		shoe.skins={"橘色":0,"薄荷绿":1}
-	r.points[0].title="上身固定"
-	r.points[1].title="腰部固定"
+	r.points[0].title="身体 · 拖动整体"
+	r.points[1].title="腰"
 	animate(r,L,-1,4,4)
 	animate(r,R,1,10,8)
 	r.current=L

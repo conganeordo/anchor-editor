@@ -41,6 +41,14 @@ static func make():
 	piece(r,"飞行夹克",154,157,'<path d="M23 32Q77 -10 131 32L146 116Q146 149 77 149T8 116Z"/><path fill="#9dcbd1" stroke="none" d="M14 101Q54 146 142 111Q141 147 77 147T11 114Z"/><path d="M77 42V135M17 91L48 103 40 121M137 91L106 103 114 121"/><rect x="87" y="59" width="35" height="22" rx="6" fill="#354c68"/><path stroke="#52ecd2" d="M96 70H111"/><path fill="#ff7447" d="M17 14Q77 0 137 14L134 43Q77 64 20 43Z"/>',-77,-89,[0,1,2,8,5,11])
 	piece(r,"星际猫 · 头盔",220,184,'<path d="M23 91L25 9Q26 1 36 7L76 33Q111 24 144 33L184 7Q194 1 195 9L197 91Z"/><path fill="#ff9166" stroke="none" d="M38 27L66 44 39 63ZM182 27L154 44 181 63Z"/><rect x="13" y="35" width="194" height="140" rx="66"/><rect x="3" y="88" width="214" height="53" rx="16" fill="#ff794b"/><rect x="22" y="56" width="176" height="105" rx="52" fill="#192e48"/><path fill="none" stroke="#365573" stroke-width="9" d="M42 95Q50 72 80 72H112"/><path stroke="#60f3d1" stroke-width="11" d="M72 99V116M148 99V116"/><path fill="none" stroke="#60f3d1" d="M96 119Q103 130 110 119Q117 130 124 119"/><path stroke="#fa9275" stroke-width="6" d="M49 124H59M161 124H171"/><path fill="#ffd469" d="M158 34L164 46 178 48 168 58 170 72 158 65 146 72 148 58 138 48 152 46Z"/>',-110,-224,[0,r.point(Vector2(0,-150))])
 	r.layers[0].wind=true
+	var parents=[-1,0,1,2,3,0,5,6,1,8,9,0,11,12,0,14,0]
+	var names=["身体","腰","左髋","左膝","左踝","左肩","左肘","左腕","右髋","右膝","右踝","右肩","右肘","右腕","围巾中段","围巾末端","头顶"]
+	for i in parents.size():
+		var a=r.points[i]
+		a.title=names[i]
+		a.fixed=false
+		if parents[i]>=0: a.parent=parents[i]
+		if i in [0,1,2,5,8,11]: a.block=true
 	r.keys[0]=r.pose()
 	r.keys[48]=r.pose()
 	r.solve(4,Vector2(-103,122))

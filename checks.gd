@@ -63,6 +63,12 @@ static func run(e):
 	if r.warp(r.layers[0],Vector2(50,100)).distance_to(r.points[1].p)>0.1: return false
 	print("PASS single image flexible bend")
 	var start=r.pose()
+	r.mode=1
+	r.solve(2,Vector2(0,300))
+	if r.points[0].p!=start.p[0]: return false
+	# Old fixed pins still translate in follow mode.
+	r.points[0].locked=false
+	r.points[0].fixed=true
 	for i in 3:
 		r.restore(start)
 		r.mode=i
@@ -217,6 +223,7 @@ static func run(e):
 	if e.Doc.decode(e.Doc.encode(legacy))!=null: return false
 	print("PASS old format, malformed references and unknown versions")
 	e.seek(0)
+	e.r.points[0].locked=true
 	var box=InputEventMouseButton.new()
 	box.button_index=MOUSE_BUTTON_LEFT
 	box.shift_pressed=true

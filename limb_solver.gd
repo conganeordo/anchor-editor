@@ -13,14 +13,14 @@ static func neighbours(pairs,id):
 	return lengths
 
 static func stationary(r,id):
-	if r.points[id].fixed: return true
+	if r.anchored(id): return true
 	# A rigid layer located by two distinct stationary points has no remaining
 	# translational or rotational freedom. Its other attachment points are bases.
 	for l in r.layers:
 		if l.soft or id not in l.ids: continue
 		var base=null
 		for k in l.ids:
-			if not r.points[k].fixed: continue
+			if not r.anchored(k): continue
 			if base!=null and base.distance_squared_to(r.points[k].p)>EPS: return true
 			base=r.points[k].p
 	return false
@@ -40,12 +40,12 @@ static func component(pairs,id):
 
 static func solve(r,pairs,id,target):
 	var end=r.points[id]
-	if end.fixed or end.has("rail") or end.has("hinge"): return false
+	if r.anchored(id) or end.has("rail") or end.has("hinge"): return false
 	var tail=neighbours(pairs,id)
 	if tail.size()!=1: return false
 	var j=tail.keys()[0]
 	var joint=r.points[j]
-	if joint.fixed or joint.has("rail"): return false
+	if r.anchored(j) or joint.has("rail"): return false
 	var links=neighbours(pairs,j)
 	if links.size()!=2 or not links.has(id): return false
 	links.erase(id)
@@ -95,6 +95,9 @@ static func solve(r,pairs,id,target):
 		offset=target-(base.p+direction*reach)
 		var connected=component(pairs,k)
 		for i in connected:
+			if r.barrier(i):
+				offset=Vector2.ZERO
+				break
 			if r.points[i].has("rail"): return false
 		for i in connected: r.points[i].p+=offset
 	var ratio=1.0
@@ -102,9 +105,7 @@ static func solve(r,pairs,id,target):
 	if reach<EPS:
 		# Equal-length fully folded links have no preferred radial direction.
 		var arm=previous.normalized() if previous.length()>EPS else direction.orthogonal()
-		joint.p=base.p+arm*a
-		end.p=base.p
+		r.place({j:base.p+arm*a,id:base.p})
 	else:
-		joint.p=base.p+direction.rotated(-atan2(across,along))*a*ratio
-		end.p=base.p+direction*reach*ratio
+		r.place({j:base.p+direction.rotated(-atan2(across,along))*a*ratio,id:base.p+direction*reach*ratio})
 	return true

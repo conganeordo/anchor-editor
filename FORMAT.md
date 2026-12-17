@@ -7,6 +7,7 @@ MIT。采用 UTF-8 JSON，数组零基索引，坐标原点在角色中心，x �
 [JSON Schema · anchor=2](spec/project.schema.json)。顶层 current 是片段名，cursor 是浮点帧号。旧版 anchor=1 使用顶层 frames，读取时升级为 48 帧、24 fps 的主动画。序列化后的向量采用 {"x":0,"y":0}。
 
 - points 存储世界位置 p、固定标志 fixed、可选名称 title、质量 mass 和变形权重 influence。后两项默认 1。rail 记录滑轨原点，axis 为顺时针角度。hinge 为 [起点索引,终点索引,最小角,最大角]，以传入方向到传出方向的有符号夹角计，直线为 0°。
+- 点可带上游索引 parent（从 0 开始，省略为无上游），禁止自引用和环。布尔字段 follow 默认 true，block、locked 默认 false。locked 优先于姿势、位置轨道和求解，使用点的 p。独立位置目标以世界坐标给出，未指定目标的跟随点按上游位移平移一次。block 点允许继承和主动移动，但约束投影权重为零。存在 block 或 locked 的连通组禁止越界联动平移。旧 fixed 保留原语义。相对坐标由两点位置相减得到。
 - layers 按从后至前绘制。title、origin、size、visible、soft、assets、variant、ids、local 为基础信息。origin 为未旋转左上角，angle 为弧度，零点层绕中心旋转，单点层绕锚点旋转，两个及以上的点决定图层方向，size 为贴图显示尺寸。ids 无重复地引用 points，等长 local 记录局部像素坐标。刚性层约束所有点对，柔性层约束相邻点对。mode 为 0 限制、1 联动、2 拉伸。固定点不参与距离分配，其余位移按质量倒数分摊。
 - assets 为贴图数组，variant 为当前索引。可选的 asset_names 是与 assets 等长的非空字符串数组，用于编辑器内显示。调整贴图顺序时同步更新当前索引、各片段的姿势和 rest、独立换图轨以及套装。skins 从套装名映射至索引。opacity 默认 1，base_opacity 为没有独立透明度轨时的回退值。group、locked 仅用于编辑。自定义网格 coords 是归一化 UV 向量，tris 为按三元组排列的顶点索引，weights 与顶点一一对应，从 0 刚性到 1 柔性。protect 启用翻转保护。wind 和 effects 详见 [效果接口](EFFECTS.md)。
 - clips 的 title 唯一，length 为终点帧，fps 为帧率，循环范围 [0,length)。frames 项有 frame 和 pose，pose.p 与 points 等长，pose.v 与 layers 等长。pose.curve 可选，未指定时使用线性插值。相邻姿势经当前出段曲线采样后投影距离和角度约束，贴图取左值，区间外用最近值。events 项为 t 和 name。guide 是可选的 Base64 MP3，可用于编辑预览和 MP4 音轨。rest 为可选的片段初始姿势，结构与 pose 相同。只有独立轨道而没有全身帧的片段，从 rest 还原，再计算每条轨道。旧文件缺此字段时使用打开文件时的姿势。

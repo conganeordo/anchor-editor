@@ -110,7 +110,7 @@ func draw():
 	e.rect(Rect2(l+1,TOP,x-l-2,TOOLS-1),BAR)
 	var a=l+7
 	for i in 3:
-		add(["select","pin","fix"][i],a+29*i,y,["cursor","pin","fix"][i],["选择和拖动   V","添加或共享锚点   A","切换固定   F"][i],e.set_tool.bind(i),e.tool==i and not e.stage.handles.visible)
+		add(["select","pin","fix"][i],a+29*i,y,["cursor","pin","fix"][i],["选择和拖动   V","添加或共享锚点   A","切换绝对锁定   F"][i],e.set_tool.bind(i),e.tool==i and not e.stage.handles.visible)
 	add("rotate",a+87,y,"rotate","旋转与缩放   R · 零个或一个锚点",e.toggle_handles,e.stage.handles.visible,28,"",e.stage.handles.available(e.stage))
 	separator(a+121,y)
 	add("mesh",a+128,y,"mesh","网格   M",e.toggle_mesh,e.stage.mesh)

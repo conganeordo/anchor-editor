@@ -47,7 +47,7 @@ static func show(e):
 	guide.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	guide.text="""[color=#b6b6ff]01    准备素材[/color]    Ctrl+N 新建，拖入多张透明图片。摆放模式下拖动对齐。
 [color=#b6b6ff]02    连接图层[/color]    选图层，按 A 放点。换一层后点已有锚点即可共享。
-[color=#b6b6ff]03    拖动试试[/color]    右键固定根部，按 V 拖末端。柔性图层用三个点可弯曲。
+[color=#b6b6ff]03    拖动试试[/color]    右键绝对锁定。绑定页可设置上游、跟随与阻断。按 V 拖动。
 [color=#b6b6ff]04    记录动作[/color]    按 K 记录，点击时间尺换帧，再拖动。空格播放或暂停。
 [color=#b6b6ff]05    换图与导出[/color]    贴图库选择图片。先在导出设置取景，再点右上角导出图标。
 [color=#b6b6ff]工作区[/color]    Ctrl+P 查找命令   Ctrl+F 搜索图层   Tab 隐藏或恢复侧栏

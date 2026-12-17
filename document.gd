@@ -48,6 +48,9 @@ static func decode(content):
 	r.cursor=d.get("cursor",0)
 	for a in d.points:
 		if not a is Dictionary or not a.get("p") is Vector2 or not a.get("fixed") is bool: return null
+		for flag in ["locked","block","follow"]:
+			if not a.get(flag,false) is bool: return null
+		if a.has("parent") and (not a.parent is int or a.parent<0 or a.parent>=d.points.size()): return null
 		if not a.get('title','') is String: return null
 		for field in ["mass","influence"]:
 			if typeof(a.get(field,1)) not in [TYPE_FLOAT,TYPE_INT] or a.get(field,1)<0.01 or a.get(field,1)>100: return null
@@ -59,6 +62,13 @@ static func decode(content):
 				if not h[i] is int or h[i]<0 or h[i]>=d.points.size() or typeof(h[i+2]) not in [TYPE_FLOAT,TYPE_INT]: return null
 			if h[2]>h[3] or h[2]<-180 or h[3]>180: return null
 		r.points.append(a)
+	var done={}
+	for i in r.points.size():
+		var k=i
+		while k!=-1 and not done.has(k):
+			done[k]=i
+			k=r.points[k].get("parent",-1)
+		if done.get(k,-1)==i: return null
 	for l in d.layers:
 		if not l is Dictionary or not l.get("title") is String or not l.get("size") is Vector2 or not l.get("origin") is Vector2: return null
 		if not l.get("locked",false) is bool or not l.get("group","") is String: return null

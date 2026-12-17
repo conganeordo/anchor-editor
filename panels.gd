@@ -205,6 +205,7 @@ func field(title,value,action):
 	label(h,title,Color("a5a5ae"),74)
 	var input=LineEdit.new()
 	input.text=str(value)
+	input.set_meta("numeric_label",title)
 	input.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	input.select_all_on_focus=true
 	input.alignment=HORIZONTAL_ALIGNMENT_RIGHT
@@ -368,7 +369,7 @@ func binding_panel(l):
 		for k in l.ids:
 			var a=e.r.points[k]
 			h=row()
-			var b=button(h,a.get("title","锚点 "+str(k+1)),e.focus_point.bind(k),k==e.stage.active,"fix" if a.fixed else "pin")
+			var b=button(h,a.get("title","锚点 "+str(k+1)),e.focus_point.bind(k),k==e.stage.active,"fix" if e.r.anchored(k) else "pin")
 			b.alignment=HORIZONTAL_ALIGNMENT_LEFT
 			b.flat=k!=e.stage.active
 			if k==e.stage.active: pin_actions(h,k)
@@ -378,6 +379,7 @@ func binding_panel(l):
 			label(h,e.r.points[id].get("title","锚点 "+str(id+1)))
 			pin_actions(h,id)
 		if id>=0:
+			pin_properties(id)
 			var owners=e.Bindings.owners(e.r,id)
 			if owners.size()>1:
 				h=row()
@@ -401,12 +403,42 @@ func binding_panel(l):
 func pin_actions(h,id):
 	var a=e.r.points[id]
 	icon_button(h,"edit","命名",e.edit_name.bind("point"))
-	icon_button(h,"fix","解除固定" if a.fixed else "固定",e.fix.bind(id),a.fixed)
+	if a.fixed: icon_button(h,"fix","解除旧版固定",e.fix.bind(id),true)
 	icon_button(h,"settings","关节角度 / 方向 / 权重 / 滑轨",e.joint_dialog)
 	icon_button(h,"trash","删除",e.remove_point)
 
+func pin_properties(id):
+	var a=e.r.points[id]
+	var h=row()
+	label(h,"上游",Color("aaaab4"),40)
+	var menu=OptionButton.new()
+	menu.name="ParentPin"
+	menu.fit_to_longest_item=false
+	menu.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	menu.tooltip_text="选择带动此点的锚点，保留当前偏移。不能选择自身或下游。"
+	h.add_child(menu)
+	var options=[-1]
+	menu.add_item("无上游")
+	for i in e.r.points.size():
+		if not e.r.can_parent(id,i): continue
+		options.append(i)
+		menu.add_item("%d  %s"%[i+1,e.r.points[i].get("title","锚点")])
+	menu.select(options.find(a.get("parent",-1)))
+	menu.item_selected.connect(e.set_parent_pin.bind(options,id))
+	h=row()
+	var follow=button(h,"跟随",e.pin_option.bind(id,"follow"),a.get("follow",true))
+	follow.tooltip_text="随上游一起平移。关闭后仍受图层长度约束。"
+	button(h,"阻断",e.pin_option.bind(id,"block"),a.get("block",false)).tooltip_text="阻止下游反推，仍可主动拖动或跟随上游"
+	button(h,"锁定",e.pin_option.bind(id,"locked"),a.get("locked",false)).tooltip_text="绝对锁定当前位置，忽略拖动、联动和动画"
+	if a.has("parent") and not a.get("locked",false) and not a.fixed:
+		var offset=a.p-e.r.points[a.parent].p
+		for axis in 2:
+			field("相对 "+["X","Y"][axis],snappedf(offset[axis],0.01),e.relative_offset.bind(id,axis))
+
 func workspace():
-	if e.stage.selected<0 and e.stage.active>=0: pin_actions(row(),e.stage.active)
+	if e.stage.selected<0 and e.stage.active>=0:
+		pin_actions(row(),e.stage.active)
+		pin_properties(e.stage.active)
 
 func choose_owner(index,id):
 	e.select(index)

@@ -48,7 +48,7 @@ var history:
 	get: return session.history
 var future:
 	get: return session.future
-var message="拖动锚点摆姿势，右键切换固定"
+var message="拖动锚点摆姿势，右键切换绝对锁定"
 var dirty:
 	get: return session.dirty()
 var dialog_open=false
@@ -393,7 +393,7 @@ func set_tool(i):
 	tool=i
 	panels.stale=true
 	stage.pins=true
-	refresh(["拖动锚点摆姿势，拖动未绑定图片可移动图层","选中图层后点击图片加点，点击已有点可共享锚点","点击锚点切换固定状态"][tool])
+	refresh(["拖动锚点摆姿势，拖动未绑定图片可移动图层","选中图层后点击图片加点，点击已有点可共享锚点","点击锚点切换绝对锁定状态"][tool])
 
 func toggle_auto():
 	auto_key=not auto_key
@@ -485,6 +485,8 @@ func drop_point(k):
 	for layer in r.layers: Bindings.unbind(r,layer,k)
 	r.points.remove_at(k)
 	for a in r.points:
+		if a.get("parent",-1)==k: a.erase("parent")
+		elif a.get("parent",-1)>k: a.parent-=1
 		if not a.has("hinge"): continue
 		if k==a.hinge[0] or k==a.hinge[1]: a.erase("hinge")
 		else:
@@ -576,11 +578,40 @@ func cycle():
 	apply_variant((l.variant+1)%l.assets.size())
 
 func fix(i):
+	var a=r.points[i]
+	pin_option(i,"fixed" if a.fixed else "locked")
+
+func pin_option(i,flag):
+	var a=r.points[i]
+	playing=false
 	stage.multi.clear()
 	remember()
 	stage.active=i
-	r.points[i].fixed=not r.points[i].fixed
-	refresh("橙色代表固定点，联动模式超出范围时会整体移动")
+	a[flag]=not a.get(flag,flag=="follow")
+	refresh({"locked":"绝对锁定","block":"反向阻断","follow":"相对跟随","fixed":"旧版固定"}[flag]+("已开启" if a[flag] else "已关闭"))
+
+func set_parent_pin(index,options,id):
+	var parent=options[index]
+	var a=r.points[id]
+	if a.get("parent",-1)==parent or not r.can_parent(id,parent): return
+	playing=false
+	remember()
+	if parent<0: a.erase("parent")
+	else: a.parent=parent
+	refresh("已解除上游关系" if parent<0 else "已设置上游，保留当前相对位置")
+
+func relative_offset(text,id,axis):
+	var a=r.points[id]
+	if a.get("locked",false) or a.fixed or locked_point(id) or not a.has("parent"): return
+	playing=false
+	remember()
+	var target=a.p
+	target[axis]=r.points[a.parent].p[axis]+text.to_float()
+	r.solve(id,target)
+	if auto_key and animating:
+		channel="p"
+		record()
+	else: refresh()
 
 func add_pin(p,id):
 	var i=stage.selected
@@ -656,7 +687,9 @@ func _gui_input(e):
 				stage.queue_redraw()
 			"multi":
 				var delta=p-last_pos
-				for k in stage.multi: r.points[k].p+=delta
+				var targets={}
+				for k in stage.multi: targets[k]=r.points[k].p+delta
+				r.place(targets)
 				r.solve(-1,Vector2.ZERO)
 				if auto_key and animating:
 					channel="pose"
@@ -680,9 +713,10 @@ func _gui_input(e):
 		return
 	if not e is InputEventMouseButton: return
 	if not e.pressed:
+		if dragging in ["pin","multi"] and drag_started: panels.stale=true
 		if dragging=="box":
 			for k in r.points.size():
-				if stage.box.abs().has_point(r.points[k].p) and not r.points[k].fixed and not locked_point(k): stage.multi.append(k)
+				if stage.box.abs().has_point(r.points[k].p) and not r.points[k].fixed and not r.points[k].get("locked",false) and not locked_point(k): stage.multi.append(k)
 			stage.box=Rect2()
 			refresh("框选了 %d 个可动点，拖动其中任意点一起移动"%stage.multi.size())
 		dragging=""
@@ -732,9 +766,9 @@ func _gui_input(e):
 		add_pin(p,id)
 	elif id>=0:
 		stage.active=id
-		if not r.points[id].fixed and not locked_point(id):
+		if not r.points[id].fixed and not r.points[id].get("locked",false) and not locked_point(id):
 			dragging="multi" if stage.multi.size()>1 else "pin"
-		refresh("右键解除固定" if r.points[id].fixed else "拖动锚点，按 K 记录姿势")
+		refresh("右键解除锁定" if r.points[id].fixed or r.points[id].get("locked",false) else "拖动锚点，按 K 记录姿势")
 	else:
 		for i in range(r.layers.size()-1,-1,-1):
 			var l=r.layers[i]
@@ -749,7 +783,7 @@ func _gui_input(e):
 				var closest=l.ids[0]
 				for k in l.ids:
 					if p.distance_to(r.points[k].p)<p.distance_to(r.points[closest].p): closest=k
-				if not r.points[closest].fixed and not locked_point(closest):
+				if not r.points[closest].fixed and not r.points[closest].get("locked",false) and not locked_point(closest):
 					stage.active=closest
 					dragging="pin"
 					grab_offset=r.points[closest].p-p
@@ -1087,6 +1121,10 @@ func duplicate_layer():
 	for j in l.ids.size():
 		var k=l.ids[j]
 		var a=r.points[k].duplicate(true)
+		if a.has("parent"):
+			var local=r.layers[i].ids.find(a.parent)
+			if local<0: a.erase("parent")
+			else: a.parent=r.points.size()-j+local
 		a.p+=Vector2(16,16)
 		map_track(a,func(pos): return pos+Vector2(16,16))
 		if a.has("rail"): a.rail+=Vector2(16,16)
@@ -1117,6 +1155,9 @@ func transform_island(delta,factor,angle):
 			for k in other.ids:
 				if k not in ids: ids.append(k)
 		if before==group.size(): break
+	if ids.any(func(k): return r.points[k].get("locked",false)):
+		refresh("请先解除相连锚点的绝对锁定")
+		return
 	if group.any(func(j): return r.layers[j].get("locked",false)):
 		refresh("请先解锁相连图层")
 		return
