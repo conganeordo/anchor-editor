@@ -66,6 +66,7 @@ func detach():
 	queue_redraw()
 
 func active():
+	if e.channel=="order": return Tracks.lane("order")
 	if pinned: return Tracks.lane("event")
 	if e.channel=="p" and e.stage.active>=0: return Tracks.lane("p",e.stage.active)
 	if e.subject()!=null: return Tracks.lane(e.channel,e.stage.selected)
@@ -269,7 +270,7 @@ func select_lane(item):
 	elif item.prop in e.r.Motion.LAYER_PROPERTIES:
 		if e.stage.selected!=item.idx: e.select(item.idx)
 		e.channel=item.prop
-	else: e.channel="pose"
+	else: e.channel="order" if item.prop=="order" else "pose"
 	e.panels.stale=true
 	e.stage.queue_redraw()
 	e.queue_redraw()

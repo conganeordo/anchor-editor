@@ -73,6 +73,8 @@ func fixture(mode):
 func generate(mode):
 	var r=fixture(mode)
 	var prefix=DIR+str(mode)
+	r.points[2].title="tip"
+	r.clips.network.order=[{"t":5,"value":r.draw_order(0,true),"curve":"step"},{"t":16,"value":r.draw_order(0),"curve":"step"}]
 	var source=Doc.encode(r)
 	var f=FileAccess.open(prefix+".anchor.json",FileAccess.WRITE)
 	if not f: return false
@@ -92,7 +94,7 @@ func generate(mode):
 				print("FAIL effect changed on save at vertex ",i)
 				return false
 		var path=prefix+"-"+name+".motion.json"
-		var out=Bake.start(decoded,path)
+		var out=Bake.start(decoded,path,0,-1,true)
 		if not out: return false
 		for i in decoded.duration:
 			if not Bake.append(out,decoded,i): return false

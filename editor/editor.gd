@@ -6,6 +6,7 @@ const FileActions=preload("res://editor/project/file_actions.gd")
 const ExportActions=preload("res://editor/export/export_actions.gd")
 const MeshActions=preload("res://editor/rigging/mesh_actions.gd")
 const ClipActions=preload("res://editor/animation/clip_actions.gd")
+const Chains=preload("res://editor/rigging/chains.gd")
 const LayerActions=preload("res://editor/rigging/layer_actions.gd")
 const Appearance=preload("res://editor/rigging/appearance.gd")
 const Welcome=preload("res://editor/ui/welcome.gd")
@@ -197,6 +198,9 @@ func file_actions():
 		["sample","打开内置示例",func(): confirm_change(func(): reset_doc(Demo.make()))],
 		["recover","恢复自动保存的副本",recovery_dialog],
 		["fit","重置工作区布局",reset_workspace],
+		["save_as","批量导出与图集…",func(): preload("res://editor/export/batch_dialog.gd").new().show_for(self)],
+		["copy","复制所选锚点及下属链",Chains.copy_dialog.bind(self,false)],
+		["copy","镜像所选锚点及下属链",Chains.copy_dialog.bind(self,true)],
 		["help","最近工程与帮助   F1",show_help]]
 
 func command_palette():
@@ -267,7 +271,7 @@ func reset_doc(next,file="",unsaved=false):
 	panels.tab=0
 	panels.stale=true
 	r=next
-	animating=not r.keys.is_empty() or r.clips[r.current].has('rest')
+	animating=not r.keys.is_empty() or r.clips[r.current].has('rest') or not r.clips[r.current].get('order',[]).is_empty()
 	channel='pose'
 	stage.ghosts.clear()
 	timeline.reset()
@@ -294,6 +298,9 @@ func ensure_record_base():
 	r.ensure_rest({"p":prev[0].map(func(a):return a.p),"v":prev[1].map(func(l):return l.variant)})
 
 func record():
+	if channel=="order":
+		LayerActions.key_order(self,r.draw_order())
+		return
 	animating=true
 	ensure_record_base()
 	frame=round(frame)
@@ -326,6 +333,7 @@ func seek(t):
 	if not playing and dragging=="": panels.stale=true
 	frame=clampf(t,0,LAST)
 	r.sample(frame)
+	if panels.tree.order!=r.draw_order(): panels.stale=true
 	refresh()
 	ghosts()
 
@@ -424,7 +432,7 @@ func toggle_pins():
 	queue_redraw()
 
 func manual_key():
-	remember()
+	if channel!="order": remember()
 	record()
 
 func delete_key():
@@ -681,6 +689,7 @@ func subject() -> Variant:
 	return null
 
 func key_times():
+	if channel=="order": return timeline.Tracks.times(r,timeline.active())
 	var obj=subject()
 	if obj==null: return r.keys.keys()
 	return r.Motion.track(obj,r.current,channel).map(func(k): return k.t)
@@ -691,7 +700,7 @@ func record_property(prop):
 
 func current_curve():
 	var item=timeline.active()
-	if item.prop in ["variant","event"]: return "step"
+	if item.prop in ["variant","event","order"]: return "step"
 	var k=timeline.Tracks.entry(r,item,int(round(frame)))
 	return k.curve if k!=null else curve
 
@@ -703,9 +712,9 @@ func curve_name():
 func edit_curve():
 	var marks=timeline.selections.duplicate()
 	if marks.is_empty(): marks=[{"lane":timeline.active(),"t":int(round(frame))}]
-	marks=marks.filter(func(m): return m.lane.prop not in ["event","variant"])
+	marks=marks.filter(func(m): return m.lane.prop not in ["event","variant","order"])
 	if marks.is_empty():
-		refresh("贴图和事件为瞬时切换，不参与连续插值")
+		refresh("绘制顺序、贴图和事件为瞬时切换，不参与连续插值")
 		return
 	var batch=timeline.Tracks.gather(r,marks)
 	playing=false
@@ -778,7 +787,8 @@ func ghosts():
 	for t in [frame-3,frame+3]:
 		if t<0 or t>LAST: continue
 		r.sample(t)
-		for l in r.layers:
+		for i in r.draw_order():
+			var l=r.layers[i]
 			if l.visible: stage.ghosts.append([r.triangles(l),r.geometry(l),r.uvs(l),l.assets[l.variant].tex])
 	r.sample(frame)
 	r.restore(before)
@@ -841,6 +851,7 @@ func toggle_mode():
 	timeline.detach()
 	playing=false
 	animating=not animating
+	if channel=="order": channel="pose"
 	tool=0
 	stage.pins=true
 	refresh("动画模式 · 拖动未绑定图片会自动创建中心点" if animating else "摆放模式 · 拖动调整图片位置，按 A 绑定锚点")

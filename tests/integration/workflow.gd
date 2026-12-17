@@ -214,15 +214,13 @@ func run():
 	phase="order"
 	var old_names=editor.r.layers.map(func(l):return l.title)
 	await drag(layer_position(4),layer_position(2))
-	var names=editor.r.layers.map(func(l):return l.title)
-	print("Stack after drag ",names)
-	expect(names.find(old_names[4])==2,"drop row onto another")
-	if names!=old_names:
-		expect(editor.r.layers[2].variant==1,"texture travels with layer")
-		await key(KEY_Z,true)
-		expect(old_names==editor.r.layers.map(func(l):return l.title),"undo stack change")
-		expect(editor.r.layers[4].variant==1,"undo keeps animated texture")
-		await choose_layer(4)
+	expect(editor.r.draw_order().find(4)==2,"animated drag changes draw order")
+	expect(editor.r.draw_order(0)==range(5),"earlier frames retain default order")
+	expect(old_names==editor.r.layers.map(func(l):return l.title),"stable layer identities")
+	await key(KEY_Z,true)
+	expect(editor.r.draw_order()==range(5),"undo stack change")
+	expect(editor.r.layers[4].variant==1,"undo keeps animated texture")
+	await choose_layer(4)
 	phase="save"
 	await key(KEY_S,true)
 	d=file_dialog()

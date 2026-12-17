@@ -53,7 +53,7 @@ static func remove(r):
 	return true
 
 static func lanes(r):
-	var all=[r.clips[r.current].events]
+	var all=[r.clips[r.current].events,r.clips[r.current].get("order",[])]
 	for obj in r.points+r.layers:
 		for arr in obj.get("tracks",{}).get(r.current,{}).values(): all.append(arr)
 	return all
@@ -103,6 +103,7 @@ static func derive(r,title):
 	r.ensure_rest()
 	var item=Motion.clip(title,base.length,base.fps)
 	item.rest=r.pose()
+	if r.draw_order()!=range(r.layers.size()): item.order=[{"t":0,"value":r.draw_order(),"curve":"step"}]
 	r.clips[title]=item
 	for l in r.layers:
 		for prop in ["turn","magnify","opacity"]:
@@ -130,6 +131,8 @@ static func differences(r):
 	var first=frames[0]
 	var last=frames[1]
 	var result=[]
+	if r.draw_order(0)!=r.draw_order(r.duration):
+		result.append(["layer",r.draw_order(0).back(),"绘制顺序不同"])
 	for i in r.points.size():
 		var dist=first.p[i].distance_to(last.p[i])
 		if dist>0.01: result.append(["pin",i,"锚点 %d · %s   %.2f px"%[i+1,r.points[i].get("title",""),dist]])
@@ -146,6 +149,8 @@ static func differences(r):
 
 static func close_loop(r):
 	var end=r.duration
+	var order=r.clips[r.current].get("order",[])
+	if not order.is_empty(): Motion.put(order,end,r.draw_order(0),"step")
 	if not r.keys.is_empty():
 		# Copy the raw pose. Independent position tracks will solve over it once.
 		var start=r.keys[r.keys.keys().min()].duplicate(true)

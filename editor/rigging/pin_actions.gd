@@ -93,9 +93,13 @@ static func relative_offset(host,text,id,axis):
 	host.remember()
 	var target=a.p
 	target[axis]=host.r.points[a.parent].p[axis]+text.to_float()
-	host.r.solve(id,target)
+	var drag=preload("res://editor/rigging/rigid_drag.gd")
+	var rigid=host.r.rigid_selection([id]).size()>1
+	if rigid:
+		if not drag.move(host,[id],target-a.p): return
+	else: host.r.solve(id,target)
 	if host.auto_key and host.animating:
-		host.channel="p"
+		host.channel="pose" if rigid else "p"
 		host.record()
 	else: host.refresh()
 

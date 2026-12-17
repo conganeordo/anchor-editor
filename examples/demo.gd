@@ -49,6 +49,8 @@ static func make():
 		a.fixed=false
 		if parents[i]>=0: a.parent=parents[i]
 		if i in [0,1,2,5,8,11]: a.block=true
+	# Both sleeves pass in front of the jacket, behind the helmet.
+	r.clips[r.current].order=[{"t":0,"value":[0,2,3,4,6,7,8,9,1,5,10],"curve":"step"}]
 	r.keys[0]=r.pose()
 	r.keys[48]=r.pose()
 	r.solve(4,Vector2(-103,122))

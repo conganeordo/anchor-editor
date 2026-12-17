@@ -132,7 +132,14 @@ func context(at):
 		["transform","精确变换",e.transform_dialog],
 		["eye","隐藏" if l.visible else "显示",e.visibility.bind(i)],
 		["lock","解锁" if l.get("locked",false) else "锁定",e.layer_value.bind("locked",not l.get("locked",false),i)],
-		["trash","删除图层",e.remove_layer]]
+		["trash","删除图层",e.remove_layer],
+		["layers","沿路径等分放点",e.Chains.path_dialog.bind(e)],
+		["copy","从首锚点复制链",e.Chains.copy_dialog.bind(e,false)],
+		["copy","从首锚点镜像链",e.Chains.copy_dialog.bind(e,true)],
+		["layers","置顶",e.move_layer.bind(e.r.layers.size())],["layers","上移",e.move_layer.bind(1)],
+		["layers","下移",e.move_layer.bind(-1)],["layers","置底",e.move_layer.bind(-e.r.layers.size())],
+		["record","记录当前绘制顺序",e.LayerActions.key_order.bind(e,e.r.draw_order())],
+		["layers","本帧恢复默认绘制顺序",e.LayerActions.key_order.bind(e,range(e.r.layers.size()))]]
 	for action in items: menu.add_icon_item(Icons.get_icon(action[0]),action[1])
 	if l.get("locked",false):
 		for k in [0,2,3,4,7]: menu.set_item_disabled(k,true)
@@ -236,7 +243,7 @@ func update():
 	if prev_layer!=e.stage.selected: scroller.scroll_vertical=0
 	prev_id=e.stage.active
 	prev_layer=e.stage.selected
-	var signature=[prev_layer,search.text]
+	var signature=[prev_layer,search.text,e.r.draw_order()]
 	for l in e.r.layers: signature.append([l.title,l.get("group",""),l.variant,l.assets[l.variant].thumbnail,l.visible,l.get("locked",false)])
 	if signature!=tree_signature:
 		tree_signature=signature
@@ -251,10 +258,13 @@ func rebuild_tree():
 	tree.clear()
 	var root=tree.create_item()
 	var groups={}
-	for j in range(e.r.layers.size()-1,-1,-1):
+	tree.order=e.r.draw_order()
+	for j in e.r.draw_order(-1,true):
 		var l=e.r.layers[j]
 		var group=l.get("group","")
 		if not search.text.is_empty() and not (group+" "+l.title).containsn(search.text): continue
+		# Separate non-contiguous runs so folders never imply a false draw order.
+		if not groups.has(group): groups.clear()
 		if group!="" and not groups.has(group):
 			var folder=tree.create_item(root)
 			folder.set_text(0,group)
@@ -268,7 +278,7 @@ func rebuild_tree():
 		item.set_icon(0,l.assets[l.variant].thumbnail)
 		item.set_icon_max_width(0,21)
 		item.set_custom_color(0,Color("e7e6ff") if j==prev_layer else (Color("cacacf") if l.visible else Color("797980")))
-		item.set_tooltip_text(0,l.title+"  ·  %d × %d"%[l.size.x,l.size.y]+"\n拖动排序，双击重命名，右键更多操作")
+		item.set_tooltip_text(0,l.title+"  ·  %d × %d"%[l.size.x,l.size.y]+"\n拖动排序（动画自动记录开启时写入当前帧），双击重命名，右键更多操作")
 		var locked=l.get("locked",false)
 		item.add_button(1,Icons.get_icon("eye" if l.visible else "hidden",15),1,false,"隐藏图层" if l.visible else "显示图层")
 		item.add_button(2,Icons.get_icon("lock" if locked else "unlock",14),2,false,"解锁图层" if locked else "锁定图层")

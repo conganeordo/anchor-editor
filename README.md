@@ -2,6 +2,8 @@
 
 **开发预览版**　MIT　Godot 4.8 Compatibility　Rust 播放器
 
+[手臂遮挡、刚性拖动、批量绑定与图集交付](docs/DELIVERY.md)
+
 Anchor 用共享锚点连接图层。一张图可以只绕一个点转，也可以通过多个点在内部弯曲。本仓库维护编辑器和示例。播放器与格式规范分别由 anchor-godot、anchor-rust 和 anchor-spec 维护。
 
 [开发 TODO](TODO.md) · [仓库结构与检出](docs/WORKSPACE.md) · [验收记录](docs/QA.md) · [版本历史](docs/CHANGELOG.md) · [运行时](docs/RUNTIME.md)

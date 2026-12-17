@@ -13,7 +13,7 @@ if ($LASTEXITCODE -or ($output -match 'ERROR:') -or !($output -match 'ANCHOR TES
 
 # Independent regression programs run in fresh processes. A script load error
 # can leave Godot with exit code 0, so also require a positive completion marker.
-foreach ($case in @('core/motion_regression','core/limbs','integration/workflow','core/project_safety','editor/transform','editor/dope_sheet','editor/curves','editor/clips','editor/variants','editor/bindings','editor/startup','editor/handles')) {
+foreach ($case in @('core/motion_regression','core/limbs','integration/workflow','core/project_safety','editor/transform','editor/dope_sheet','editor/curves','editor/clips','editor/variants','editor/bindings','editor/startup','editor/handles','editor/rigid_drag')) {
     $report = & $Godot --headless --path . --script "res://tests/$case.gd" 2>&1
     $report
     if ($LASTEXITCODE -or ($report -match 'ERROR:|^FAIL ') -or !($report -match '^PASS ')) {

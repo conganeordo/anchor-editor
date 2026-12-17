@@ -3,16 +3,50 @@ extends RefCounted
 static func move_layer(host,dir):
 	var i=host.stage.selected
 	if i<0: return
-	host.reorder_layer(i,i+dir,host.r.layers[i].get("group",""))
+	host.reorder_layer(i,clampi(host.r.draw_order().find(i)+dir,0,host.r.layers.size()-1),host.r.layers[i].get("group",""))
+
+static func key_order(host,order):
+	host.remember()
+	var clip=host.r.clips[host.r.current]
+	if not clip.has("order"): clip.order=[]
+	host.r.Motion.put(clip.order,int(host.frame),order,"step")
+	host.channel="order"
+	host.animating=true
+	host.timeline.reset()
+	host.panels.stale=true
+	host.refresh("已记录绘制顺序 · 第 %d 帧"%host.frame)
+	host.timeline.reveal()
+
+# Map old layer IDs through structural edits without changing keyed depth.
+static func remap_order(r,ids,copy_of=-1):
+	for c in r.clips.values():
+		for k in c.get("order",[]):
+			var next=[]
+			for old in k.value:
+				if old not in ids: continue
+				next.append(ids.find(old))
+				if old==copy_of: next.append(ids.find(-1))
+			k.value=next
 
 static func reorder_layer(host,i,j,group):
 	if host.exporting or host.dialog_open or i<0 or i>=host.r.layers.size() or j<0 or j>=host.r.layers.size(): return
-	if i==j and group==host.r.layers[i].get("group",""): return
+	var order=host.r.draw_order()
+	var pos=order.find(i)
+	if pos==j and group==host.r.layers[i].get("group",""): return
 	if host.r.layers[i].get("locked",false):
 		host.refresh("请先解锁图层")
 		return
+	if pos!=j and host.animating and (host.auto_key or host.channel=="order"):
+		order.insert(j,order.pop_at(pos))
+		key_order(host,order)
+		return
+	# Placement edits default depth. Resolve the displayed destination back to a layer ID.
+	j=order[j]
+	order=range(order.size())
 	host.remember()
 	host.timeline.reset()
+	order.insert(j,order.pop_at(i))
+	remap_order(host.r,order)
 	host.r.layers[i].group=group
 	host.r.layers.insert(j,host.r.layers.pop_at(i))
 	for s in host.r.poses(): s.v.insert(j,s.v.pop_at(i))
@@ -25,6 +59,9 @@ static func remove_layer(host):
 	host.remember()
 	host.timeline.reset()
 	var linked=host.r.layers[i].ids.duplicate()
+	var ids=range(host.r.layers.size())
+	ids.remove_at(i)
+	remap_order(host.r,ids)
 	host.r.layers.remove_at(i)
 	for s in host.r.poses(): s.v.remove_at(i)
 	host.Bindings.prune_hinges(host.r,linked)
@@ -82,6 +119,9 @@ static func duplicate_layer(host):
 		l.ids[j]=host.r.points.size()
 		host.r.points.append(a)
 		for s in host.r.poses(): s.p.append(s.p[k]+Vector2(16,16))
+	var mapping=range(host.r.layers.size())
+	mapping.insert(i+1,-1)
+	remap_order(host.r,mapping,i)
 	host.r.layers.insert(i+1,l)
 	for s in host.r.poses(): s.v.insert(i+1,s.v[i])
 	host.select(i+1)

@@ -15,14 +15,17 @@ var config
 var fmt
 var count
 var camera
+var sheet
+var save_sequence=true
+var include_markers=false
 
-func _init(source,format,settings):
+func _init(source,format,settings,title=""):
 	rig=Rig.new()
 	rig.mode=source.mode
 	rig.points=source.points.duplicate(true)
 	rig.layers=source.layers.duplicate(true)
-	rig.current=source.current
-	rig.clips={source.current:source.clips[source.current].duplicate(true)}
+	rig.current=source.current if title=="" else title
+	rig.clips={rig.current:source.clips[rig.current].duplicate(true)}
 	config=settings.duplicate()
 	fmt=format
 
@@ -62,7 +65,7 @@ func run(host,parent):
 
 func bake(host):
 	path=folder.path_join("clip.motion.json")
-	var f=Bake.start(rig,path,config.start,count)
+	var f=Bake.start(rig,path,config.start,count,include_markers)
 	if not f:
 		problem="动作文件创建失败"
 		return false
@@ -109,7 +112,10 @@ func sequence(host):
 		if not img or img.is_empty() or img.get_size()!=vp.size:
 			problem="图形设备没有返回所需尺寸的帧"
 			break
-		var err=img.save_png(folder.path_join("%04d.png"%i))
+		if sheet and not sheet.push(img,rig,i):
+			problem="写入图集失败 · "+folder
+			break
+		var err=img.save_png(folder.path_join("%04d.png"%i)) if save_sequence else OK
 		if err!=OK:
 			problem="写入第 %d 帧失败 · "%i+error_string(err)
 			break

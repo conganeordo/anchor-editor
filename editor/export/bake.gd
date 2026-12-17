@@ -26,7 +26,17 @@ static func sample(r,t):
 		frame.append({"xy":Marshalls.raw_to_base64(bytes),"variant":l.variant,"opacity":l.get("opacity",1.0)})
 	return frame
 
-static func start(r,path,first=0,count=-1):
+static func markers(r):
+	var row={}
+	for a in r.points:
+		var title=a.get("title","")
+		if title=="": continue
+		var angle=0.0
+		if a.has("parent"): angle=(a.p-r.points[a.parent].p).angle()
+		row[title]=[a.p.x,a.p.y,angle]
+	return row
+
+static func start(r,path,first=0,count=-1,include_markers=false):
 	var f=FileAccess.open(path+".tmp",FileAccess.WRITE)
 	if not f: return null
 	var data=header(r)
@@ -35,6 +45,18 @@ static func start(r,path,first=0,count=-1):
 	for ev in r.clips[r.current].events:
 		if ev.t>=first and ev.t<=first+count:
 			data.events.append({"t":ev.t-first,"name":ev.name})
+	var ids=range(r.layers.size()).filter(func(i): return r.layers[i].visible)
+	var times=[first]
+	for key in r.clips[r.current].get("order",[]):
+		if key.t>first and key.t<first+count: times.append(key.t)
+	if times.size()>1 or r.draw_order(first)!=range(r.layers.size()):
+		data.order=[]
+		for t in times:
+			var order=[]
+			for i in r.draw_order(t):
+				if i in ids: order.append(ids.find(i))
+			data.order.append({"t":t-first,"value":order})
+	if include_markers: f.set_meta("markers",[])
 	data.erase("frames")
 	f.store_string(JSON.stringify(data).trim_suffix("}")+', "frames":[')
 	return f
@@ -42,10 +64,13 @@ static func start(r,path,first=0,count=-1):
 static func append(f,r,t,first=0):
 	if t>first: f.store_string(",")
 	f.store_string(JSON.stringify(sample(r,t)))
+	if f.has_meta("markers"): f.get_meta("markers").append(markers(r))
 	return f.get_error()==OK
 
 static func finish(f,path):
-	f.store_string("]}")
+	f.store_string("]")
+	if f.has_meta("markers"): f.store_string(',"markers":'+JSON.stringify(f.get_meta("markers")))
+	f.store_string("}")
 	f.flush()
 	var err=f.get_error()
 	f.close()

@@ -1,4 +1,5 @@
 extends RefCounted
+const RigidDrag=preload("res://editor/rigging/rigid_drag.gd")
 
 static func _gui_input(host,e):
 	if host.dialog_open or host.exporting: return
@@ -26,7 +27,7 @@ static func _gui_input(host,e):
 		if host.dragging=="":
 			host.chrome.mouse=m
 			host.queue_redraw()
-		if host.dragging in ["pin","multi","image"] and not host.drag_started:
+		if host.dragging in ["pin","multi","image","rigid"] and not host.drag_started:
 			if m.distance_to(host.down_at)<2: return
 			host.remember()
 			if host.dragging=="image" and host.animating:
@@ -40,12 +41,9 @@ static func _gui_input(host,e):
 			"box":
 				host.stage.box.end=p
 				host.stage.queue_redraw()
-			"multi":
-				var delta=p-host.last_pos
-				var targets={}
-				for k in host.stage.multi: targets[k]=host.r.points[k].p+delta
-				host.r.place(targets)
-				host.r.solve(-1,Vector2.ZERO)
+			"multi","rigid":
+				var ids=host.stage.multi if host.dragging=="multi" else host.r.layers[host.stage.selected].ids
+				if not RigidDrag.move(host,ids,p-host.last_pos): return
 				if host.auto_key and host.animating:
 					host.channel="pose"
 					host.record()
@@ -56,7 +54,11 @@ static func _gui_input(host,e):
 				host.stage.pan+=e.relative
 				host.stage.queue_redraw()
 			"pin":
-				host.r.solve(host.stage.active,p+host.grab_offset)
+				var ids=host.r.rigid_selection([host.stage.active])
+				if ids.size()>1:
+					if not RigidDrag.move(host,ids,p+host.grab_offset-host.r.points[host.stage.active].p): return
+					host.channel="pose"
+				else: host.r.solve(host.stage.active,p+host.grab_offset)
 				if host.auto_key and host.animating:
 					if host.channel!="p": host.channel="pose"
 					host.record()
@@ -68,7 +70,7 @@ static func _gui_input(host,e):
 		return
 	if not e is InputEventMouseButton: return
 	if not e.pressed:
-		if host.dragging in ["pin","multi"] and host.drag_started: host.panels.stale=true
+		if host.dragging in ["pin","multi","rigid"] and host.drag_started: host.panels.stale=true
 		if host.dragging=="box":
 			for k in host.r.points.size():
 				if host.stage.box.abs().has_point(host.r.points[k].p) and not host.r.points[k].fixed and not host.r.points[k].get("locked",false) and not host.locked_point(k): host.stage.multi.append(k)
@@ -125,7 +127,7 @@ static func _gui_input(host,e):
 			host.dragging="multi" if host.stage.multi.size()>1 else "pin"
 		host.refresh("右键解除锁定" if host.r.points[id].fixed or host.r.points[id].get("locked",false) else "拖动锚点，按 K 记录姿势")
 	else:
-		for i in range(host.r.layers.size()-1,-1,-1):
+		for i in host.r.draw_order(-1,true):
 			var l=host.r.layers[i]
 			if not l.visible or l.get('locked',false): continue
 			var local=host.stage.local_at(i,p)
@@ -134,6 +136,8 @@ static func _gui_input(host,e):
 			host.select(i)
 			if l.ids.is_empty():
 				host.dragging="image"
+			elif not l.soft and l.ids.size()>1:
+				host.dragging="rigid"
 			else:
 				var closest=l.ids[0]
 				for k in l.ids:

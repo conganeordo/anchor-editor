@@ -1,6 +1,7 @@
 extends Tree
 ## The document stores bottom to top. The tree displays top to bottom.
 signal move_requested(source, destination, group)
+var order=[]
 var blocked:Callable
 var dragging_layer=false
 
@@ -45,12 +46,13 @@ func target(_at,data):
 	if other==null:
 		if not item.get_first_child(): return []
 		other=item.get_first_child().get_metadata(0)
-		return [source,other+int(source>other),item.get_text(0)]
+		return [source,order.find(other)+int(order.find(source)>order.find(other)),item.get_text(0)]
 	if other==source: return []
 	# A central drop places the dragged row where the target was.
+	other=order.find(other)
 	var final_index=other
-	if section==-1 and source>other: final_index+=1
-	if section==1 and source<other: final_index-=1
+	if section==-1 and order.find(source)>other: final_index+=1
+	if section==1 and order.find(source)<other: final_index-=1
 	var parent=item.get_parent()
 	return [source,final_index,"" if parent==get_root() else parent.get_text(0)]
 

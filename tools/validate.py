@@ -8,13 +8,24 @@ from jsonschema import Draft202012Validator
 
 root = Path(__file__).resolve().parents[1]
 validators = {}
-for kind in ("project", "motion"):
+for kind in ("project", "motion", "sheet"):
     schema = json.loads((root.parent / "anchor-spec/schemas" / f"{kind}.schema.json").read_text(encoding="utf-8"))
     Draft202012Validator.check_schema(schema)
     validators[kind] = Draft202012Validator(schema)
 
 
+def order(keys, count, length):
+    times = [k["t"] for k in keys]
+    assert times == sorted(set(times))
+    assert all(0 <= t <= length for t in times)
+    for key in keys:
+        assert sorted(key["value"]) == list(range(count))
+
+
 def motion(data):
+    order(data.get("order", []), len(data["layers"]), len(data["frames"]))
+    if "markers" in data:
+        assert len(data["markers"]) == len(data["frames"])
     for layer in data["layers"]:
         assert len(layer["triangles"]) % 3 == 0
         assert max(layer["triangles"]) < len(layer["uv"])
@@ -50,6 +61,7 @@ def project(data):
                 if name == "variant":
                     assert all(k["value"] < len(item["assets"]) for k in keys)
     for clip in clips.values():
+        order(clip.get("order", []), len(data["layers"]), clip["length"])
         times = [entry["frame"] for entry in clip["frames"]]
         assert len(times) == len(set(times))
         assert all(0 <= t <= clip["length"] for t in times)
@@ -77,3 +89,9 @@ for file in files:
         raise ValueError(f"{file} failed schema validation")
     (motion if kind == "motion" else project)(data)
     print("PASS schema and references", file)
+
+sheet = json.loads((root / ".local/delivery.sheet.json").read_text(encoding="utf-8"))
+validators["sheet"].validate(sheet)
+assert len(sheet["frames"]) == len(sheet["markers"])
+assert all(0 <= f["page"] < len(sheet["pages"]) for f in sheet["frames"])
+print("PASS sheet schema and references")

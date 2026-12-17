@@ -2,7 +2,7 @@ extends RefCounted
 ## A lane descriptor only holds indices. Always resolve against the current
 ## document; undo replaces dictionaries, so bindings to old data are unsafe.
 const Motion=preload("res://addons/anchor/core/motion.gd")
-const NAMES={"pose":"全身姿势","p":"位置","turn":"旋转","magnify":"缩放","variant":"贴图","opacity":"透明度","event":"事件"}
+const NAMES={"pose":"全身姿势","p":"位置","turn":"旋转","magnify":"缩放","variant":"贴图","opacity":"透明度","event":"事件","order":"绘制顺序"}
 
 static func lane(prop,index=-1,title=""):
 	return {"prop":prop,"idx":index,"title":title if title!="" else NAMES[prop]}
@@ -36,6 +36,7 @@ static func rows(r,layer,active):
 		ids.append(active)
 		items.append(lane("p",active,"锚点 %d · 位置"%(active+1)))
 	items.append(lane("event"))
+	items.append(lane("order"))
 	for j in r.layers.size():
 		if j==layer: continue
 		var obj=r.layers[j]
@@ -49,6 +50,7 @@ static func rows(r,layer,active):
 
 static func times(r,item):
 	if item.prop=="pose": return r.keys.keys()
+	if item.prop=="order": return r.clips[r.current].get("order",[]).map(func(k): return k.t)
 	if item.prop=="event": return r.clips[r.current].events.map(func(k): return k.t)
 	var obj=subject(r,item)
 	if obj==null: return []
@@ -58,6 +60,10 @@ static func entry(r,item,t):
 	if item.prop=="pose":
 		if not r.keys.has(t): return null
 		return {"t":t,"value":r.keys[t].duplicate(true),"curve":r.keys[t].get("curve","linear")}
+	if item.prop=="order":
+		for k in r.clips[r.current].get("order",[]):
+			if k.t==t: return k.duplicate(true)
+		return null
 	if item.prop=="event":
 		for k in r.clips[r.current].events:
 			if k.t==t: return {"t":t,"value":k.name,"curve":"step"}
@@ -72,6 +78,13 @@ static func erase(r,item,t):
 	if item.prop=="pose":
 		r.keys.erase(t)
 		return
+	if item.prop=="order":
+		var keys=r.clips[r.current].get("order",[])
+		for k in keys:
+			if k.t==t:
+				keys.erase(k)
+				break
+		return
 	var obj=subject(r,item)
 	if obj==null and item.prop!="event": return
 	var arr=r.clips[r.current].events if item.prop=="event" else Motion.track(obj,r.current,item.prop)
@@ -82,6 +95,10 @@ static func insert(r,item,k,t):
 	if item.prop=="pose":
 		r.keys[t]=k.value.duplicate(true)
 		r.keys[t].curve=k.curve
+	elif item.prop=="order":
+		var c=r.clips[r.current]
+		if not c.has("order"): c.order=[]
+		Motion.put(c.order,t,k.value.duplicate(),"step")
 	elif item.prop=="event":
 		erase(r,item,t)
 		r.clips[r.current].events.append({"t":t,"name":k.value})
@@ -97,6 +114,7 @@ static func compatible(r,item,k):
 		for i in v.v.size():
 			if v.v[i]>=r.layers[i].assets.size(): return false
 		return true
+	if item.prop=="order": return v is Array and v.size()==r.layers.size() and range(v.size()).all(func(i): return i in v)
 	if item.prop=="event": return v is String
 	var obj=subject(r,item)
 	if obj==null or obj.get("locked",false): return false
