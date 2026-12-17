@@ -1,4 +1,4 @@
-param([string]$ProjectFile, [ValidateSet('Lamp','Steps')][string]$Sample)
+param([string]$ProjectFile, [ValidateSet('Lamp','Steps')][string]$Sample, [switch]$Gallery)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $engine = Join-Path $root 'runtime/Godot.exe'
@@ -22,7 +22,10 @@ if (!(Test-Path -LiteralPath $engine)) {
     & "$PSScriptRoot/sync-runtime.ps1"
 }
 $arguments = @('--path', $root)
-if ($Sample) {
+if ($Gallery) {
+    & "$PSScriptRoot/gallery.ps1"
+    $arguments = @('--path', (Join-Path $root '.local/AnchorGallery'))
+} elseif ($Sample) {
     $file = Join-Path $root "samples/$Sample.anchor.json"
     if (!(Test-Path -LiteralPath $file)) { $file = Join-Path $root ".local/workflow/$Sample.anchor.json" }
     if (!(Test-Path -LiteralPath $file)) { throw 'Generate the sample with scripts/verify.ps1 first.' }

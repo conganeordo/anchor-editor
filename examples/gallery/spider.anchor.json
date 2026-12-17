@@ -2,7 +2,20 @@
 	"anchor": 2,
 	"clips": [
 		{
-			"events": [],
+			"events": [
+				{
+					"name": "idle.enter",
+					"t": 0
+				},
+				{
+					"name": "idle.mid",
+					"t": 24
+				},
+				{
+					"name": "idle.end",
+					"t": 48
+				}
+			],
 			"fps": 24,
 			"frames": [
 				{
@@ -2275,7 +2288,20 @@
 			"title": "idle"
 		},
 		{
-			"events": [],
+			"events": [
+				{
+					"name": "run.enter",
+					"t": 0
+				},
+				{
+					"name": "run.mid",
+					"t": 12
+				},
+				{
+					"name": "run.end",
+					"t": 24
+				}
+			],
 			"fps": 24,
 			"frames": [
 				{

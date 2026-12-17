@@ -15,6 +15,7 @@ func pin(r,name,p,parent=-1,block=false):
 func clip(r,name,length):
 	r.current=name
 	r.clips[name]=Motion.clip(name,length,24)
+	r.clips[name].events=[{"t":0,"name":name+".enter"},{"t":length/2,"name":name+".mid"},{"t":length,"name":name+".end"}]
 	r.ensure_rest()
 
 func key(r,t):

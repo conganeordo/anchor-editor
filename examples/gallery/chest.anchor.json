@@ -2,7 +2,20 @@
 	"anchor": 2,
 	"clips": [
 		{
-			"events": [],
+			"events": [
+				{
+					"name": "open.enter",
+					"t": 0
+				},
+				{
+					"name": "open.mid",
+					"t": 9
+				},
+				{
+					"name": "open.end",
+					"t": 18
+				}
+			],
 			"fps": 24,
 			"frames": [],
 			"length": 18,
@@ -21,7 +34,20 @@
 			"title": "open"
 		},
 		{
-			"events": [],
+			"events": [
+				{
+					"name": "close.enter",
+					"t": 0
+				},
+				{
+					"name": "close.mid",
+					"t": 9
+				},
+				{
+					"name": "close.end",
+					"t": 18
+				}
+			],
 			"fps": 24,
 			"frames": [],
 			"length": 18,

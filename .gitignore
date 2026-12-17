@@ -2,6 +2,7 @@
 .local/
 build/
 *.anchor.json
+!/examples/gallery/*.anchor.json
 *.tmp
 __pycache__/
 target/

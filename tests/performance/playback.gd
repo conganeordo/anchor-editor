@@ -29,7 +29,41 @@ func check(value,context):
 func cursor(i):
 	return players[0].view.rig.cursor if i==0 else players[1].cursor
 
+func check_transition():
+	var actor=Editable.new()
+	root.add_child(actor)
+	actor.set_process(false)
+	actor.playing=false
+	if not actor.load_file("res://examples/gallery/chest.anchor.json"):
+		check(false,"chest project")
+		return
+	var r=actor.view.rig
+	var l=r.layers[1]
+	l.assets.append(l.assets[0])
+	for name in ["open","close"]:
+		var a=name=="open"
+		for pair in [["turn",350.0 if a else 10.0],["opacity",1.0 if a else 0.0],["magnify",1.0 if a else 2.0],["variant",0 if a else 1]]:
+			var track=r.Motion.track(l,name,pair[0],true)
+			track.clear()
+			r.Motion.put(track,0,pair[1],"step")
+	actor.play_clip("open")
+	actor.play_clip("close",1.0)
+	actor.advance(0.25)
+	check(l.variant==0,"hold outgoing texture")
+	actor.advance(0.25)
+	check(l.variant==1 and l.opacity==0.5 and l.magnify==1.5 and l.turn==360,"halfway shortest arc")
+	var mid=actor.view.geo.duplicate(true)
+	check(not actor.play_clip("missing"),"reject unknown clip")
+	actor.play_clip("open",0.25)
+	check(mid==actor.view.geo,"interrupted transform")
+	actor.loop=false
+	actor.play_clip("close",10.0)
+	actor.advance(1.0)
+	check(not actor.playing and l.opacity==0.0,"end pose wins over long transition")
+	actor.queue_free()
+
 func begin():
+	check_transition()
 	var dir="res://.local/workflow/"
 	players=[Editable.new(),Baked.new()]
 	for i in 2:
@@ -58,7 +92,12 @@ func begin():
 		p.stop()
 		p.loop=false
 		p.speed=1
+		delivered[i].clear()
 		p.play()
+		check(delivered[i]==["start"],"restart must emit zero once")
+		p.pause()
+		p.play(false)
+		check(delivered[i]==["start"],"resume must not duplicate zero")
 		delivered[i].clear()
 		p.advance(3.0)
 		check(not p.playing and delivered[i]==["bend","shade","finish"],"single play")

@@ -13,9 +13,11 @@ def install(source: Path, dest: Path, data: Path):
         copy2(script, target)
     for name in ("lamp.anchor.json", "lamp.motion.json"):
         copy2(data / name, dest / "samples")
+    for name in ("spider","chest","flag"):
+        copy2(source / "examples/gallery" / f"{name}.anchor.json", dest / "samples")
     for name in ("LICENSE", "docs/RUNTIME.md"):
         copy2(source / name, dest)
-    for name in ("view.gd", "view.tscn", "project.godot"):
+    for name in ("view.gd", "view.tscn", "gallery.gd", "gallery.tscn", "project.godot"):
         copy2(source / "examples/player" / name, dest)
 
 

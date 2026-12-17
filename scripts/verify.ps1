@@ -21,7 +21,7 @@ Confirm-AnchorResult
 Confirm-AnchorResult
 & $Python tools/compare.py
 Confirm-AnchorResult
-foreach ($case in 'editor/curves', 'editor/variants', 'editor/handles', 'editor/startup', 'editor/workspace', 'editor/direction') {
+foreach ($case in 'editor/clips', 'editor/curves', 'editor/variants', 'editor/handles', 'editor/startup', 'editor/workspace', 'editor/direction') {
     $ui = & $Godot --audio-driver Dummy --path . --quit-after 900 --script "res://tests/$case.gd" 2>&1
     $ui
     if ($LASTEXITCODE -or ($ui -match 'ERROR:|^FAIL ') -or !($ui -match '^PASS ')) {
@@ -73,6 +73,13 @@ foreach ($mode in 0..2) {
 Confirm-AnchorResult
 Copy-Item -LiteralPath $lamp -Destination .local/workflow/lamp.anchor.json
 & $Python tools/player_bundle.py
+Confirm-AnchorResult
+$gallery = & $Godot --headless --path .local/GodotPlayer --quit-after 600 res://gallery.tscn -- --trace 2>&1
+$gallery
+if ($LASTEXITCODE -or ($gallery -match 'ERROR:|^FAIL ') -or !($gallery -match 'PASS gallery transitions')) {
+    throw "Gallery playback failed"
+}
+& cargo run --manifest-path ../anchor-rust/Cargo.toml --quiet --release --locked --example transitions -- .local/GodotPlayer
 Confirm-AnchorResult
 $player = & $Godot --headless --path .local/GodotPlayer --quit-after 200 -- --check 2>&1
 $player

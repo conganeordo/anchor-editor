@@ -2,7 +2,20 @@
 	"anchor": 2,
 	"clips": [
 		{
-			"events": [],
+			"events": [
+				{
+					"name": "breeze.enter",
+					"t": 0
+				},
+				{
+					"name": "breeze.mid",
+					"t": 18
+				},
+				{
+					"name": "breeze.end",
+					"t": 36
+				}
+			],
 			"fps": 24,
 			"frames": [
 				{
@@ -497,7 +510,20 @@
 			"title": "breeze"
 		},
 		{
-			"events": [],
+			"events": [
+				{
+					"name": "gust.enter",
+					"t": 0
+				},
+				{
+					"name": "gust.mid",
+					"t": 18
+				},
+				{
+					"name": "gust.end",
+					"t": 36
+				}
+			],
 			"fps": 24,
 			"frames": [
 				{

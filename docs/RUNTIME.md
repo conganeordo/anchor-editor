@@ -12,6 +12,7 @@ extends Node2D
 var actor=preload("res://addons/anchor/playback/anchor_player.gd").new()
 
 func _ready():
+    actor.playing=false
     add_child(actor)
     actor.position=Vector2(360,260)
     actor.animation_event.connect(func(event): print(event))
@@ -20,7 +21,7 @@ func _ready():
 ```
 
 - 两种节点都支持 play(from_start)、pause、stop、seek(frame)、advance(seconds)、set_skin(title) 和 animation_finished 信号。传空字符串清除套装覆盖。loop 控制循环，speed 可为负。需要手动驱动时先 pause，再调用 advance，避免重复推进。
-- 工程播放器另有 play_clip(title, fade_seconds)，过渡混合锚点位置。运行时调用 actor.view.rig 修改数据后请注意，下一次采样可能由轨道重写这些值。工程可由 Godot 兼容读取旧版 anchor=1，重新另存后再交给 Rust。
+- 工程播放器另有 play_clip(title, fade_seconds)，切换时冻结当前显示姿势，混合锚点、旋转、缩放与透明度，过半切换贴图。可随时打断。未知名称返回 false，不改变当前动作。运行时调用 actor.view.rig 修改数据后请注意，下一次采样可能由轨道重写这些值。工程可由 Godot 兼容读取旧版 anchor=1，重新另存后再交给 Rust。
 - 两种节点默认跟随宿主纹理过滤。需要与 Rust CPU 参考结果比较时，把节点的 texture_filter 设为 CanvasItem.TEXTURE_FILTER_NEAREST。
 
 ## Rust
@@ -44,7 +45,7 @@ use anchor_runtime::{Playback, Project, render_draws};
 fn update(bytes: &[u8]) -> Result<(), String> {
     let project = Project::load(bytes)?;
     let mut clock = Playback::new(&project);
-    clock.play(true);
+    for event in clock.play(true).events { println!("{event}"); }
     let tick = clock.tick(1.0 / 60.0)?;
     for name in tick.events {
         println!("{name}");
@@ -57,8 +58,26 @@ fn update(bytes: &[u8]) -> Result<(), String> {
 
 实际游戏中在加载时建立工程和时钟，每次更新仅调用 tick 和 sample。Draw 提供顶点、UV、三角形、贴图和透明度，宿主可以用自己的 GPU 渲染。Project 另有 clips、select_clip 和 anchors。项目自定义插件无法由 Rust 直接执行，遇到启用的未知效果将返回错误，可先通过编辑器烘焙。
 
+## 独立控制多片段工程
+
+```rust
+use anchor_runtime::{Mixer, Project};
+
+fn start(bytes: &[u8]) -> Result<Mixer, String> {
+    let mut actor = Mixer::new(Project::load(bytes)?);
+    for event in actor.play_clip("idle", 0.0)?.events { println!("{event}"); }
+    actor.tick(0.5)?;
+    for event in actor.play_clip("run", 0.25)?.events { println!("{event}"); }
+    actor.tick(1.0 / 60.0)?;
+    let _draws = actor.sample(None);
+    Ok(actor)
+}
+```
+
+把 Mixer 保存在角色实例中。每帧用 tick 推进秒数并处理返回的事件，sample 返回绘制数据。pause、resume、seek 分别暂停、继续、按帧定位。speed 为负时倒放，looping=false 时保留终态。未知名称返回错误，当前动作不受影响。
+
 ## 事件语义
 
-直接 seek 不触发事件。正向推进在 (旧帧, 新帧] 触发，倒放在 [新帧, 旧帧) 触发。跨多圈时按照经过顺序投递，循环边界正向先终点后起点，反向先起点后终点。Rust 的 tick 在暂停时不推进。单次跨过 65,536 个以上循环标记会拒绝该次推进，可以改为 seek 或将步长拆小。
+正向重播或切换片段立即交付一次第 0 帧事件。继续播放和直接 seek 不触发事件。正向推进在 (旧帧, 新帧] 触发，倒放在 [新帧, 旧帧) 触发。跨多圈时按照经过顺序投递，循环边界正向先终点后起点，反向先起点后终点。Rust 的 tick 在暂停时不推进。单次跨过 65,536 个以上循环标记会拒绝该次推进，可以改为 seek 或将步长拆小。
 
 非循环时动作包在末尾保留最后一个可见帧，工程可以采到作者在终点写入的额外姿势。相同整数帧的顶点对照与透明度验证方法见 QA.md。

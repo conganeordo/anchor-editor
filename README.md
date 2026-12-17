@@ -10,6 +10,12 @@ Anchor 用共享锚点连接图层。一张图可以只绕一个点转，也可�
 
 将 `anchor-editor` 和 `anchor-godot` 克隆到同一个父目录，详见[检出和发布说明](docs/WORKSPACE.md)。设置 `GODOT` 环境变量或在 PATH 中提供 godot4 或 godot。Windows 双击 **Anchor.cmd** 即可同步运行脚本并启动。未配置引擎时会弹出文件选择框，手动选择本次使用的 Godot。使用 Godot 4.8 导入 project.godot 前，先执行 `scripts/sync-runtime.ps1`。
 
+## 通用样例
+
+Windows 双击 [Gallery.cmd](examples/Gallery.cmd)。按 1 切换八足角色待机与跑步，按 2 开关宝箱，按 3 切换微风与强风。可在过渡结束前再次按键。这个独立场景只需要编辑器和 Godot 播放器两个源码仓库及 Godot 4.8。
+
+把 [八足角色](examples/gallery/spider.anchor.json)、[宝箱](examples/gallery/chest.anchor.json) 或 [旗帜](examples/gallery/flag.anchor.json) 拖到 Anchor.cmd 上可编辑。建议先另存副本。在时间轴片段菜单中选择「从当前帧派生」「检查循环首尾」或「预览片段过渡」。首尾同步修改末帧，支持 Ctrl+Z。预览使用工程副本，可调秒数、关闭循环、反复点击 A 和 B。
+
 ## 先试抬脚和换鞋
 
 生成示例后运行 **examples/Steps.cmd**。按空格播放或暂停，用片段菜单切换左右脚。选左鞋，在左脚片段的位置轨道点第 24 帧，拖动脚踝观察膝盖和固定的上身。Ctrl+Z 撤销。源码版先运行 scripts/verify.ps1 生成示例。
