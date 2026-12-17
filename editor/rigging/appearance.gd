@@ -50,6 +50,9 @@ static func effect_form(host,j):
 
 static func effect_action(host,j,action):
 	var stack=host.r.layers[host.stage.selected].effects
+	if action in ["up","remove"]:
+		host.timeline.detach()
+		host.timeline.copied.clear()
 	host.remember()
 	match action:
 		"toggle": stack[j].enabled=not stack[j].enabled

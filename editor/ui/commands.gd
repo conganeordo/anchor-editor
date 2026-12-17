@@ -16,6 +16,7 @@ func open(e):
 		if item.enabled and id not in ["commands","more"]:
 			entries.append([item.icon if item.icon!="" else "export",item.tip,item.call])
 	entries.append_array(e.file_actions())
+	preload("res://editor/animation/author.gd").register(entries,e)
 	entries.append(["search","搜索图层或组   Ctrl+F",e.find_layer])
 	for item in e.timeline.buttons:
 		entries.append([item[3] if item[3]!="clip" else "animate","时间轴   "+item[2],item[1]])

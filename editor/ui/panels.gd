@@ -88,7 +88,9 @@ func resize_panel(event,side):
 		e.layout(e.auto_fit)
 
 func folded(item):
-	if not building: collapsed[item.get_text(0)]=item.collapsed
+	if not building:
+		collapsed[item.get_text(0)]=item.collapsed
+		e.timeline.queue_redraw()
 
 func chosen():
 	if building: return

@@ -52,6 +52,8 @@ static func check(r,opt):
 				if lane.size()==1: notes.append(title+" · "+obj.get("title","锚点")+" · 单键轨道")
 	if not r.layers.any(func(l): return l.visible): errors.append("没有可见图层")
 	for l in r.layers:
+		for fx in l.get("effects",[]):
+			if fx.enabled and fx.id not in r.Effects.types(): notes.append(l.title+" · 缺少插件，跳过效果 "+fx.id)
 		if l.ids.is_empty(): notes.append(l.title+" · 未绑定静态层")
 		if l.ids.any(func(i): return i<0 or i>=r.points.size()): errors.append(l.title+" · 锚点引用无效")
 		if l.assets.is_empty(): errors.append(l.title+" · 缺少贴图")

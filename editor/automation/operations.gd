@@ -20,8 +20,9 @@ static func inspect(r,q,version):
 		result.clips.append({"name":c.title,"fps":c.fps,"length":c.length,"poses":c.keys.keys()})
 	for i in r.points.size():
 		var a=r.points[i]
-		result.pins.append({"id":i,"name":a.get("title",""),"parent":a.get("parent",-1),"locked":a.get("locked",false),
-			"block":a.get("block",false),"follow":a.get("follow",true),"position":[a.p.x,a.p.y],"tracks":tracks(a,title)})
+		var flags=r.control(i)
+		result.pins.append({"id":i,"name":a.get("title",""),"parent":a.get("parent",-1),"locked":r.locked(i),
+			"block":flags.get("block",false),"follow":flags.get("follow",true),"position":[a.p.x,a.p.y],"tracks":tracks(a,title)})
 	for i in r.layers.size():
 		var l=r.layers[i]
 		result.layers.append({"id":i,"name":l.title,"pins":l.ids,"tracks":tracks(l,title)})
@@ -83,7 +84,11 @@ static func edit(r,op):
 		"pin":
 			var id=op.get("id")
 			if not id is int or id<0 or id>=r.points.size(): return "invalid anchor"
-			if r.points[id].get("locked",false): return "locked anchor"
+			var locked=r.points[id].get("locked",false)
+			for key in Motion.track(r.points[id],title,"control"):
+				if key.t>t: break
+				locked=key.value.locked
+			if locked: return "locked anchor"
 			var p=op.get("position")
 			if not p is Array or p.size()!=2: return "expected [x,y]"
 			for n in p:

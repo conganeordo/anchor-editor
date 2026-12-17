@@ -52,7 +52,7 @@ static func export_clips(host,r,q):
 		job.save_sequence=opt.png
 		var slug=title.validate_filename().strip_edges()
 		job.folder=q.out.path_join(slug)
-		for obj in job.rig.points+job.rig.layers:
+		for obj in job.rig.track_owners():
 			for other in obj.get("tracks",{}).keys():
 				if other!=title: obj.tracks.erase(other)
 		var key=("export-v1"+JSON.stringify(opt)+Ops.Doc.encode(job.rig)).sha256_text()

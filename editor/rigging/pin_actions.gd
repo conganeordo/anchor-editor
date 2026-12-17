@@ -26,7 +26,7 @@ static func drop_point(host,k):
 	for layer in host.r.layers: host.Bindings.unbind(host.r,layer,k)
 	host.r.points.remove_at(k)
 	for a in host.r.points:
-		if a.get("parent",-1)==k: a.erase("parent")
+		if a.get("parent",-1)==k: detach_parent(a)
 		elif a.get("parent",-1)>k: a.parent-=1
 		if not a.has("hinge"): continue
 		if k==a.hinge[0] or k==a.hinge[1]: a.erase("hinge")
@@ -76,14 +76,26 @@ static func pin_option(host,i,flag):
 	a[flag]=not a.get(flag,flag=="follow")
 	host.refresh({"locked":"绝对锁定","block":"反向阻断","follow":"相对跟随","fixed":"旧版固定"}[flag]+("已开启" if a[flag] else "已关闭"))
 
+static func detach_parent(a):
+	a.erase("parent")
+	for lanes in a.get("tracks",{}).values(): lanes.erase("relative")
+
 static func set_parent_pin(host,index,options,id):
 	var parent=options[index]
 	var a=host.r.points[id]
 	if a.get("parent",-1)==parent or not host.r.can_parent(id,parent): return
 	host.playing=false
 	host.remember()
-	if parent<0: a.erase("parent")
-	else: a.parent=parent
+	if parent<0:
+		detach_parent(a)
+	else:
+		# Rebase authored offsets at the switch frame. Keep the visible pose.
+		var shift=host.r.points[a.parent].p-host.r.points[parent].p if a.has("parent") else Vector2.ZERO
+		for lanes in a.get("tracks",{}).values():
+			var offsets=lanes.get("relative",[])
+			if offsets.is_empty(): continue
+			for key in offsets: key.value+=shift
+		a.parent=parent
 	host.refresh("已解除上游关系" if parent<0 else "已设置上游，保留当前相对位置")
 
 static func relative_offset(host,text,id,axis):

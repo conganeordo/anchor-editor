@@ -110,7 +110,7 @@ static func duplicate_layer(host):
 		var a=host.r.points[k].duplicate(true)
 		if a.has("parent"):
 			var local=host.r.layers[i].ids.find(a.parent)
-			if local<0: a.erase("parent")
+			if local<0: host.PinActions.detach_parent(a)
 			else: a.parent=host.r.points.size()-j+local
 		a.p+=Vector2(16,16)
 		host.map_track(a,func(pos): return pos+Vector2(16,16))

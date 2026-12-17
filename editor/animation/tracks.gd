@@ -9,9 +9,16 @@ static func lane(prop,index=-1,title=""):
 
 static func subject(r,item):
 	if item.prop=="pose" or item.prop=="event": return null
-	var objs=r.points if item.prop=="p" else r.layers
+	var objs=r.points if item.prop in ["p","control","relative"] else r.layers
 	if item.idx<0 or item.idx>=objs.size(): return null
+	if item.prop.begins_with("fx:"):
+		var effects=objs[item.idx].get("effects",[])
+		var index=int(item.prop.get_slice(":",1))
+		return effects[index] if index<effects.size() else null
 	return objs[item.idx]
+
+static func property(item):
+	return item.prop.get_slice(":",2) if item.prop.begins_with("fx:") else item.prop
 
 static func same(a,b):
 	return a.prop==b.prop and a.idx==b.idx
@@ -38,6 +45,14 @@ static func rows(r,layer,active):
 	items.append(lane("event"))
 	items.append(lane("order"))
 	for j in r.layers.size():
+		var effects=r.layers[j].get("effects",[])
+		for k in effects.size():
+			var fx=effects[k]
+			var labels=["强度","周期","阻尼","中心 X","中心 Y"]
+			for n in r.Effects.PARAMETERS.size():
+				var key=r.Effects.PARAMETERS[n]
+				if not Motion.track(fx,r.current,key).is_empty():
+					items.append(lane("fx:%d:%s"%[k,key],j,r.layers[j].title+" · "+fx.id+" "+labels[n]))
 		if j==layer: continue
 		var obj=r.layers[j]
 		for prop in obj.get("tracks",{}).get(r.current,{}):
@@ -46,7 +61,18 @@ static func rows(r,layer,active):
 	for j in r.points.size():
 		if j in ids or Motion.track(r.points[j],r.current,"p").is_empty(): continue
 		items.append(lane("p",j,r.points[j].get("title","锚点 %d"%(j+1))+" · 位置"))
+	for i in r.points.size():
+		for prop in ["control","relative"]:
+			if not Motion.track(r.points[i],r.current,prop).is_empty():
+				items.append(lane(prop,i,r.points[i].get("title",str(i))+" · "+("约束" if prop=="control" else "相对位置")))
 	return items
+
+static func visible(r,item,collapsed):
+	if item.idx<0 or collapsed.is_empty(): return true
+	if item.prop in ["p","control","relative"]:
+		var owners=r.layers.filter(func(l):return item.idx in l.ids)
+		return owners.is_empty() or owners.any(func(l):return not collapsed.get(l.get("group",""),false))
+	return not collapsed.get(r.layers[item.idx].get("group",""),false)
 
 static func times(r,item):
 	if item.prop=="pose": return r.keys.keys()
@@ -54,7 +80,7 @@ static func times(r,item):
 	if item.prop=="event": return r.clips[r.current].events.map(func(k): return k.t)
 	var obj=subject(r,item)
 	if obj==null: return []
-	return Motion.track(obj,r.current,item.prop).map(func(k): return k.t)
+	return Motion.track(obj,r.current,property(item)).map(func(k): return k.t)
 
 static func entry(r,item,t):
 	if item.prop=="pose":
@@ -70,7 +96,7 @@ static func entry(r,item,t):
 		return null
 	var obj=subject(r,item)
 	if obj==null: return null
-	for k in Motion.track(obj,r.current,item.prop):
+	for k in Motion.track(obj,r.current,property(item)):
 		if k.t==t: return k.duplicate(true)
 	return null
 
@@ -87,7 +113,7 @@ static func erase(r,item,t):
 		return
 	var obj=subject(r,item)
 	if obj==null and item.prop!="event": return
-	var arr=r.clips[r.current].events if item.prop=="event" else Motion.track(obj,r.current,item.prop)
+	var arr=r.clips[r.current].events if item.prop=="event" else Motion.track(obj,r.current,property(item))
 	for j in range(arr.size()-1,-1,-1):
 		if arr[j].t==t: arr.remove_at(j)
 
@@ -105,7 +131,7 @@ static func insert(r,item,k,t):
 		r.clips[r.current].events.sort_custom(func(a,b): return a.t<b.t)
 	else:
 		var obj=subject(r,item)
-		Motion.put(Motion.track(obj,r.current,item.prop,true),t,k.value,k.curve)
+		Motion.put(Motion.track(obj,r.current,property(item),true),t,k.value,k.curve)
 
 static func compatible(r,item,k):
 	var v=k.value
@@ -118,9 +144,12 @@ static func compatible(r,item,k):
 	if item.prop=="event": return v is String
 	var obj=subject(r,item)
 	if obj==null or obj.get("locked",false): return false
+	if item.prop.begins_with("fx:"): return typeof(v) in [TYPE_FLOAT,TYPE_INT] and not r.layers[item.idx].get("locked",false)
 	match item.prop:
 		"variant": return v is int and v>=0 and v<obj.assets.size()
 		"p": return v is Vector2
+		"relative": return v is Vector2 and obj.has("parent")
+		"control": return v is Dictionary and v.has("world")
 		"turn","magnify": return obj.ids.size()<=1 and typeof(v) in [TYPE_FLOAT,TYPE_INT]
 		"opacity": return typeof(v) in [TYPE_FLOAT,TYPE_INT]
 	return false

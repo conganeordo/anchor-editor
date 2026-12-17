@@ -37,6 +37,9 @@ func fixture(mode):
 			fx.x=23.0
 			fx.y=90.0
 			fx.amount=14.0
+		if id=="波浪":
+			track(fx,"fold","amount",[[0,1.0,"linear"],[24,9.0,"linear"]])
+			track(fx,"fold","cycles",[[0,1.0,"step"],[18,3.0,"step"]])
 		l.effects.append(fx)
 	img.fill(Color.HOT_PINK)
 	var tip=r.layer("Tip",img,Vector2(-24,120),[2],false)
@@ -74,6 +77,12 @@ func generate(mode):
 	var r=fixture(mode)
 	var prefix=DIR+str(mode)
 	r.points[2].title="tip"
+	r.points[5].parent=3
+	track(r.points[5],"network","control",[
+		[0,{"follow":false,"locked":false,"block":false,"world":Vector2.ZERO},"step"],
+		[8,{"follow":true,"locked":true,"block":true,"world":Vector2(-112,91)},"step"],
+		[12,{"follow":true,"locked":false,"block":true,"world":Vector2.ZERO},"step"]])
+	track(r.points[5],"network","relative",[[0,Vector2(-28,109),"linear"],[18,Vector2(-30,102),"linear"]])
 	r.clips.network.order=[{"t":5,"value":r.draw_order(0,true),"curve":"step"},{"t":16,"value":r.draw_order(0),"curve":"step"}]
 	var source=Doc.encode(r)
 	var f=FileAccess.open(prefix+".anchor.json",FileAccess.WRITE)

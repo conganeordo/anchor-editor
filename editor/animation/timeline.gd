@@ -66,6 +66,9 @@ func detach():
 	queue_redraw()
 
 func active():
+	if not selections.is_empty():
+		var row=selections[0].lane
+		if row.prop in ["control","relative"] or row.prop.begins_with("fx:"): return row
 	if e.channel=="order": return Tracks.lane("order")
 	if pinned: return Tracks.lane("event")
 	if e.channel=="p" and e.stage.active>=0: return Tracks.lane("p",e.stage.active)
@@ -84,6 +87,8 @@ func update_lanes():
 		signature=key
 	if action not in ["keys","rect"]:
 		states=Tracks.rows(e.r,e.stage.selected,e.stage.active)
+		if e.panels.search.text=="" and not e.panels.collapsed.is_empty():
+			states=states.filter(func(row):return Tracks.visible(e.r,row,e.panels.collapsed))
 	first=clampi(first,0,maxi(0,states.size()-rows_visible()))
 	if e.playing and (e.frame<origin or e.frame>origin+span()):
 		origin=clampf(e.frame,0,e.LAST-span())
@@ -264,9 +269,12 @@ func has_mark(item,t):
 
 func select_lane(item):
 	pinned=item.prop=="event"
-	if item.prop=="p":
+	if item.prop in ["p","control","relative"]:
 		e.stage.active=item.idx
 		e.channel="p"
+	elif item.prop.begins_with("fx:"):
+		if e.stage.selected!=item.idx: e.select(item.idx)
+		e.channel="pose"
 	elif item.prop in e.r.Motion.LAYER_PROPERTIES:
 		if e.stage.selected!=item.idx: e.select(item.idx)
 		e.channel=item.prop
@@ -296,7 +304,11 @@ func step_key(direction):
 	reveal()
 
 func insert_key():
-	if pinned: e.add_event()
+	var item=active()
+	if item.prop=="control": preload("author.gd").control_form(e)
+	elif item.prop=="relative": preload("author.gd").relative_form(e)
+	elif item.prop.begins_with("fx:"): preload("author.gd").effect_form(e,int(item.prop.get_slice(":",1)))
+	elif pinned: e.add_event()
 	else: e.manual_key()
 
 func set_zoom(factor,anchor):
@@ -396,7 +408,9 @@ func press(event):
 		go(closest)
 		if event.double_click:
 			action=""
-			if pinned: e.add_event()
+			if item.prop=="control": preload("author.gd").control_form(e)
+			elif item.prop=="relative": preload("author.gd").relative_form(e)
+			elif pinned: e.add_event()
 			else: e.edit_curve()
 	else:
 		if not event.shift_pressed: selections.clear()
@@ -405,7 +419,12 @@ func press(event):
 		if event.double_click:
 			select_lane(item)
 			go(snapped_time(start.x))
-			insert_key()
+			if item.prop=="control": preload("author.gd").control_form(e)
+			elif item.prop=="relative": preload("author.gd").relative_form(e)
+			elif item.prop.begins_with("fx:"):
+				e.select(item.idx)
+				preload("author.gd").effect_form(e,int(item.prop.get_slice(":",1)))
+			else: insert_key()
 			action=""
 
 func motion(event):

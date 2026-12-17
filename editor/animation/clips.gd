@@ -32,7 +32,7 @@ static func rename(r,title):
 		var item=r.clips[key]
 		if key==r.current: item.title=title
 		replacement[item.title]=item
-	for obj in r.points+r.layers:
+	for obj in r.track_owners():
 		var tracks=obj.get("tracks",{})
 		if tracks.has(r.current):
 			tracks[title]=tracks[r.current]
@@ -44,7 +44,7 @@ static func rename(r,title):
 static func remove(r):
 	if r.clips.size()<2: return false
 	var index=r.clips.keys().find(r.current)
-	for obj in r.points+r.layers:
+	for obj in r.track_owners():
 		if obj.has("tracks"):
 			obj.tracks.erase(r.current)
 			if obj.tracks.is_empty(): obj.erase("tracks")
@@ -54,7 +54,7 @@ static func remove(r):
 
 static func lanes(r):
 	var all=[r.clips[r.current].events,r.clips[r.current].get("order",[])]
-	for obj in r.points+r.layers:
+	for obj in r.track_owners():
 		for arr in obj.get("tracks",{}).get(r.current,{}).values(): all.append(arr)
 	return all
 
@@ -158,11 +158,11 @@ static func close_loop(r):
 		start.curve=r.keys.get(end,{}).get("curve","linear")
 		r.keys[end]=start
 	# Only existing independent tracks override the full pose.
-	for obj in r.points+r.layers:
+	for obj in r.track_owners():
 		var lanes=obj.get("tracks",{}).get(r.current,{})
 		for prop in lanes:
 			var track=lanes[prop]
 			if not track.is_empty():
 				var value=Motion.sample(track,0)
-				var curve=track.back().curve if track.back().t==end else ("step" if prop=="variant" else "linear")
+				var curve=track.back().curve if track.back().t==end else ("step" if prop in ["variant","control"] else "linear")
 				Motion.put(track,end,value,curve)

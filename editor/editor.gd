@@ -34,6 +34,10 @@ var timeline_pref=232
 var timeline_height=232
 var use_preferences=false
 var onion=false
+var ghost_count=1
+var ghost_step=3
+var show_path=false
+var pose_book={}
 var output_format="png"
 var panels=preload("res://editor/ui/panels.gd").new()
 var snap=false
@@ -252,6 +256,7 @@ func back(src,dst):
 	panels.stale=true
 	var s=session.transfer(src,dst,snapshot())
 	stage.ghosts.clear()
+	stage.trajectory.clear()
 	timeline.detach()
 	r.points=s[0]
 	r.layers=s[1]
@@ -278,6 +283,7 @@ func reset_doc(next,file="",unsaved=false):
 	animating=not r.keys.is_empty() or r.clips[r.current].has('rest') or not r.clips[r.current].get('order',[]).is_empty()
 	channel='pose'
 	stage.ghosts.clear()
+	stage.trajectory.clear()
 	timeline.reset()
 	frame=next.cursor
 	tool=0
@@ -345,6 +351,7 @@ func toggle_play():
 	animating=true
 	playing=not playing
 	stage.ghosts.clear()
+	stage.trajectory.clear()
 	if playing and frame>=LAST: seek(0)
 	if not playing: seek(round(frame))
 	queue_redraw()
@@ -683,6 +690,8 @@ func paint_at(p):
 func map_track(a,fn):
 	for tracks in a.get("tracks",{}).values():
 		for k in tracks.get("p",[]): k.value=fn.call(k.value)
+		for k in tracks.get("control",[]): k.value.world=fn.call(k.value.world)
+		for k in tracks.get("relative",[]): k.value=fn.call(k.value)-fn.call(Vector2.ZERO)
 
 func subject() -> Variant:
 	if channel=="p" and stage.active>=0: return r.points[stage.active]
@@ -716,7 +725,7 @@ func curve_name():
 func edit_curve():
 	var marks=timeline.selections.duplicate()
 	if marks.is_empty(): marks=[{"lane":timeline.active(),"t":int(round(frame))}]
-	marks=marks.filter(func(m): return m.lane.prop not in ["event","variant","order"])
+	marks=marks.filter(func(m): return m.lane.prop not in ["event","variant","order","control"])
 	if marks.is_empty():
 		refresh("绘制顺序、贴图和事件为瞬时切换，不参与连续插值")
 		return
@@ -786,17 +795,29 @@ func toggle_onion():
 
 func ghosts():
 	stage.ghosts.clear()
+	stage.trajectory.clear()
 	if not onion or playing or exporting: return
-	var before=r.pose()
-	for t in [frame-3,frame+3]:
-		if t<0 or t>LAST: continue
-		r.sample(t)
-		for i in r.draw_order():
-			var l=r.layers[i]
-			if l.visible: stage.ghosts.append([r.triangles(l),r.geometry(l),r.uvs(l),l.assets[l.variant].tex])
-	r.sample(frame)
-	r.restore(before)
+	# Sample a private rig so inspection cannot change locks or layer defaults.
+	var preview=Rig.new()
+	preview.points=r.points.duplicate(true)
+	preview.layers=r.layers.duplicate(true)
+	preview.clips=r.clips
+	preview.current=r.current
+	preview.mode=r.mode
+	for offset in range(-ghost_count,ghost_count+1):
+		var t=frame+offset*ghost_step
+		if offset==0 or t<0 or t>LAST: continue
+		preview.sample(t)
+		for i in preview.draw_order():
+			var l=preview.layers[i]
+			if l.visible: stage.ghosts.append([preview.triangles(l),preview.geometry(l),preview.uvs(l),l.assets[l.variant].tex,offset])
+	if show_path and stage.active>=0 and stage.active<r.points.size():
+		var steps=mini(64,LAST)
+		for i in steps+1:
+			preview.sample(float(i)*LAST/steps)
+			stage.trajectory.append(preview.points[stage.active].p)
 	stage.queue_redraw()
+
 func add_effect(id):
 	Appearance.add_effect(self,id)
 
