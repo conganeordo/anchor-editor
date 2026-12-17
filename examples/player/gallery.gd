@@ -59,6 +59,9 @@ func trace(actor,names):
 	var events=[]
 	actor.animation_event.connect(func(marker): events.append(marker))
 	var records=[]
+	var fixed=actor.view.geo[0].duplicate()
+	var starts=actor.view.rig.points[0].p
+	var moved=false
 	if actor.play_clip("missing"): errors.append("accepted unknown clip")
 	for cmd in [[1,0.0,53],[2,0.25,2],[1,0.25,3],[2,0.25,53],[1,0.25,52]]:
 		var previous=actor.view.geo.duplicate(true)
@@ -67,14 +70,25 @@ func trace(actor,names):
 		if cmd[1]>0 and previous!=actor.view.geo: errors.append("jump on interrupt "+names[0])
 		for j in range(cmd[2]+1):
 			if j>0 and actor.playing: actor.advance(1.0/24)
+			if names[0]!="spider":
+				if actor.view.geo[0]!=fixed or actor.view.rig.points[0].p!=starts: errors.append("base drift")
+			if j>0 and actor.view.geo!=previous: moved=true
+			var pins=[]
+			for pin in actor.view.rig.points: pins.append([pin.p.x,pin.p.y])
 			var layers=[]
 			for i in actor.view.geo.size():
 				var xy=[]
 				for v in actor.view.geo[i]: xy.append([v.x,v.y])
 				var l=actor.view.rig.layers[i]
 				layers.append([l.get("opacity",1.0),l.variant,xy])
-			records.append({"clip":names[cmd[0]] if j==0 else "","fade":cmd[1],"events":events.duplicate(),"layers":layers,"frame":actor.view.rig.cursor,"playing":actor.playing})
+			records.append({"pins":pins,"clip":names[cmd[0]] if j==0 else "","fade":cmd[1],"events":events.duplicate(),"layers":layers,"frame":actor.view.rig.cursor,"playing":actor.playing})
 			events.clear()
 		if not actor.loop and cmd[2]>18 and actor.playing: errors.append("did not stop")
+	if not moved: errors.append("static sample")
+	if not actor.loop and actor.view.rig.layers[1].turn!=-68.0: errors.append("wrong end pose")
+	actor.seek(10)
+	actor.speed=-2.0
+	actor.advance(1.0/24)
+	if actor.view.rig.cursor!=8: errors.append("reverse speed")
 	var file=FileAccess.open("res://"+names[0]+".trace.json",FileAccess.WRITE)
 	file.store_string(JSON.stringify(records))

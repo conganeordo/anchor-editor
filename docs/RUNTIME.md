@@ -76,8 +76,31 @@ fn start(bytes: &[u8]) -> Result<Mixer, String> {
 
 把 Mixer 保存在角色实例中。每帧用 tick 推进秒数并处理返回的事件，sample 返回绘制数据。pause、resume、seek 分别暂停、继续、按帧定位。speed 为负时倒放，looping=false 时保留终态。未知名称返回错误，当前动作不受影响。
 
+## 通用样例
+
+在空 Godot 4.8 项目中放入 addons/anchor，将 anchor-editor/examples/gallery 下的三个工程文件复制到 samples 目录。复制 examples/player 中的 gallery.gd 和 gallery.tscn 到项目根目录，运行 gallery.tscn。示例使用 1024 × 580 的视口。也可直接从编辑器仓库运行 examples/Gallery.cmd。
+
+```gdscript
+# 工程已加载。箱子设置 actor.loop = false，角色和旗帜保持循环。
+func switch_to(title: String):
+    if not actor.play_clip(title, 0.25):
+        push_warning("Unknown clip: " + title)
+```
+
+切换时只派发目标片段事件。过渡从当前画面冻结的姿势开始，动态效果继续取目标片段时钟。已烘焙的单个动作包没有片段切换功能。
+
 ## 事件语义
 
 正向重播或切换片段立即交付一次第 0 帧事件。继续播放和直接 seek 不触发事件。正向推进在 (旧帧, 新帧] 触发，倒放在 [新帧, 旧帧) 触发。跨多圈时按照经过顺序投递，循环边界正向先终点后起点，反向先起点后终点。Rust 的 tick 在暂停时不推进。单次跨过 65,536 个以上循环标记会拒绝该次推进，可以改为 seek 或将步长拆小。
 
 非循环时动作包在末尾保留最后一个可见帧，工程可以采到作者在终点写入的额外姿势。相同整数帧的顶点对照与透明度验证方法见 QA.md。
+
+## 跨运行时回归
+
+在编辑器仓库运行 scripts/verify.ps1。独立 Godot 项目执行 gallery.tscn -- --trace，输出三个工程的参考轨迹。Godot 退出后，Rust 使用相同片段指令与每步 1/24 秒的步长独立计算。
+
+```powershell
+cargo run --manifest-path ../anchor-rust/Cargo.toml --release --locked --example transitions -- .local/GodotPlayer
+```
+
+对照 504 个采样。锚点和顶点偏差须小于 0.01 像素，透明度偏差小于 0.00001，帧号偏差小于 0.000001。事件顺序和播放状态须一致。另测两倍速倒放。旧格式读取见 tests/core/checks.gd。
