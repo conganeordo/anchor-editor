@@ -18,11 +18,13 @@ static func sample(r,t):
 	for l in r.layers:
 		if not l.visible: continue
 		var vertices=r.geometry(l)
-		var bytes=PackedByteArray()
-		bytes.resize(vertices.size()*8)
-		for j in vertices.size():
-			bytes.encode_float(j*8,vertices[j].x)
-			bytes.encode_float(j*8+4,vertices[j].y)
+		var bytes=vertices.to_byte_array()
+		# Double-precision builds must still write the AVM1 float32 format.
+		if bytes.size()!=vertices.size()*8:
+			bytes.resize(vertices.size()*8)
+			for j in vertices.size():
+				bytes.encode_float(j*8,vertices[j].x)
+				bytes.encode_float(j*8+4,vertices[j].y)
 		frame.append({"xy":Marshalls.raw_to_base64(bytes),"variant":l.variant,"opacity":l.get("opacity",1.0)})
 	return frame
 
