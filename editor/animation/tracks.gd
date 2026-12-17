@@ -1,7 +1,7 @@
 extends RefCounted
 ## A lane descriptor only holds indices. Always resolve against the current
 ## document; undo replaces dictionaries, so bindings to old data are unsafe.
-const Motion=preload("res://addons/anchor/motion.gd")
+const Motion=preload("res://addons/anchor/core/motion.gd")
 const NAMES={"pose":"全身姿势","p":"位置","turn":"旋转","magnify":"缩放","variant":"贴图","opacity":"透明度","event":"事件"}
 
 static func lane(prop,index=-1,title=""):

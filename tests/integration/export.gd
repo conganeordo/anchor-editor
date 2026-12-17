@@ -1,7 +1,7 @@
 extends "res://tests/integration/workflow.gd"
 const Job=preload("res://editor/export/render_job.gd")
-const Settings=preload("res://addons/anchor/render_settings.gd")
-const MotionPlayer=preload("res://addons/anchor/motion_player.gd")
+const Settings=preload("res://addons/anchor/rendering/render_settings.gd")
+const MotionPlayer=preload("res://addons/anchor/playback/motion_player.gd")
 var latest_dir=""
 var config
 var guide="res://.local/guide.mp3"

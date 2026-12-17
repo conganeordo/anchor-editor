@@ -1,10 +1,10 @@
 extends SceneTree
 ## Generates a two-clip, editable foot-control lesson using the original Anchor artwork.
 ## Run from the Anchor source with --script res://examples/steps/create.gd
-const Doc=preload("res://addons/anchor/document.gd")
+const Doc=preload("res://addons/anchor/core/document.gd")
 const Demo=preload("res://examples/demo.gd")
 const Bake=preload("res://editor/export/bake.gd")
-const Motion=preload("res://addons/anchor/motion.gd")
+const Motion=preload("res://addons/anchor/core/motion.gd")
 const folder="res://.local/workflow/"
 const L="抬左脚 · 换鞋"
 const R="抬右脚 · 换鞋"

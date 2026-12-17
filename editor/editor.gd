@@ -10,9 +10,9 @@ const LayerActions=preload("res://editor/rigging/layer_actions.gd")
 const Appearance=preload("res://editor/rigging/appearance.gd")
 const Welcome=preload("res://editor/ui/welcome.gd")
 const Demo=preload("res://examples/demo.gd")
-const Rig=preload("res://addons/anchor/rig.gd")
-const Doc=preload("res://addons/anchor/document.gd")
-const Stage=preload("res://addons/anchor/stage.gd")
+const Rig=preload("res://addons/anchor/rigging/rig.gd")
+const Doc=preload("res://addons/anchor/core/document.gd")
+const Stage=preload("res://addons/anchor/rendering/stage.gd")
 const Chrome=preload("res://editor/ui/chrome.gd")
 var chrome=Chrome.new()
 var left_pref=220
@@ -66,7 +66,7 @@ var exporting=false
 var show_camera=false
 var last_folder=""
 var current_job
-const RenderSettings=preload("res://addons/anchor/render_settings.gd")
+const RenderSettings=preload("res://addons/anchor/rendering/render_settings.gd")
 
 func _ready():
 	font.font_names=["Microsoft YaHei UI","Microsoft YaHei","Noto Sans CJK SC","Segoe UI"]
@@ -810,7 +810,7 @@ func compare():
 	vp.transparent_bg=true
 	vp.render_target_update_mode=SubViewport.UPDATE_ALWAYS
 	add_child(vp)
-	var player=preload("res://addons/anchor/motion_player.gd").new()
+	var player=preload("res://addons/anchor/playback/motion_player.gd").new()
 	player.playing=false
 	player.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
 	player.position=Vector2(512,512)

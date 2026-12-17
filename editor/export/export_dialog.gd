@@ -1,6 +1,6 @@
 extends ConfirmationDialog
 ## Non-destructive camera/range editor. Only Apply changes the project.
-const Settings=preload("res://addons/anchor/render_settings.gd")
+const Settings=preload("res://addons/anchor/rendering/render_settings.gd")
 var editor:WeakRef
 var fields={}
 var audio=CheckBox.new()

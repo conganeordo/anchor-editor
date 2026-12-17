@@ -2,17 +2,15 @@
 from pathlib import Path
 from shutil import copy2
 
-SCRIPTS = (
-    "motion_player", "anchor_player", "document", "motion", "rig", "limb_solver",
-    "artwork", "mesh_tools", "render_settings", "stage", "effects", "transform_handles",
-)
-
 
 def install(source: Path, dest: Path, data: Path):
     for dirname in ("addons/anchor", "samples"):
         (dest / dirname).mkdir(parents=True, exist_ok=True)
-    for name in SCRIPTS:
-        copy2(source / "addons/anchor" / f"{name}.gd", dest / "addons/anchor")
+    runtime = source / "addons/anchor"
+    for script in runtime.rglob("*.gd"):
+        target = dest / "addons/anchor" / script.relative_to(runtime)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        copy2(script, target)
     for name in ("lamp.anchor.json", "lamp.motion.json"):
         copy2(data / name, dest / "samples")
     for name in ("LICENSE", "docs/RUNTIME.md"):

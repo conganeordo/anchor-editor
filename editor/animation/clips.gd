@@ -1,7 +1,7 @@
 extends RefCounted
 ## Clip edits include the separate tracks held by every layer and pin.
-const Motion=preload("res://addons/anchor/motion.gd")
-const Render=preload("res://addons/anchor/render_settings.gd")
+const Motion=preload("res://addons/anchor/core/motion.gd")
+const Render=preload("res://addons/anchor/rendering/render_settings.gd")
 
 static func suggested(r):
 	var i=r.clips.size()+1

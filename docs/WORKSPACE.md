@@ -28,7 +28,7 @@ git clone https://github.com/OWNER/anchor-spec.git
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/sync-runtime.ps1
 ```
 
-其他系统也可手动将 anchor-godot 根目录的 .gd 文件和 LICENSE 复制到该目录。Rust 的独立测试可在 anchor-rust 内用 `cargo test --locked` 运行。编辑器完整验证见 [README](../README.md)。
+其他系统也可手动将 `anchor-godot/addons/anchor/` 的内容和仓库根目录的 LICENSE 复制到该目录。Rust 的独立测试可在 anchor-rust 内用 `cargo test --locked` 运行。编辑器完整验证见 [README](../README.md)。
 
 ## 首次发布
 

@@ -313,13 +313,13 @@ func export_by_ui(fmt):
 	expect(false,"export directory created for "+fmt)
 
 func compare_playback():
-	var player=preload("res://addons/anchor/motion_player.gd").new()
+	var player=preload("res://addons/anchor/playback/motion_player.gd").new()
 	player.playing=false
 	editor.add_child(player)
 	if not player.load_file(output.path_join("lamp.motion.json")):
 		expect(false,"Godot player reads motion")
 		return
-	var raw=preload("res://addons/anchor/anchor_player.gd").new()
+	var raw=preload("res://addons/anchor/playback/anchor_player.gd").new()
 	raw.playing=false
 	editor.add_child(raw)
 	if not raw.load_file(output.path_join("工作灯.anchor.json")):

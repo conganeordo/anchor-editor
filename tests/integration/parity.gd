@@ -1,9 +1,9 @@
 extends SceneTree
 ## Independent reference exports for the editable Rust player.
-const Rig=preload("res://addons/anchor/rig.gd")
-const Doc=preload("res://addons/anchor/document.gd")
+const Rig=preload("res://addons/anchor/rigging/rig.gd")
+const Doc=preload("res://addons/anchor/core/document.gd")
 const Bake=preload("res://editor/export/bake.gd")
-const Motion=preload("res://addons/anchor/motion.gd")
+const Motion=preload("res://addons/anchor/core/motion.gd")
 const DIR="res://.local/parity/"
 
 func track(obj,clip,prop,keys):

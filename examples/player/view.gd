@@ -1,7 +1,7 @@
 extends Node2D
 ## A host project using only the scripts under addons/anchor and two data files.
-var project=preload("res://addons/anchor/anchor_player.gd").new()
-var motion=preload("res://addons/anchor/motion_player.gd").new()
+var project=preload("res://addons/anchor/playback/anchor_player.gd").new()
+var motion=preload("res://addons/anchor/playback/motion_player.gd").new()
 var running=true
 var speed=1.0
 

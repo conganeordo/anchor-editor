@@ -1,6 +1,6 @@
 extends Control
 ## Interactive cubic easing graph, normalized time on X and progress on Y.
-const Motion=preload("res://addons/anchor/motion.gd")
+const Motion=preload("res://addons/anchor/core/motion.gd")
 const ACCENT=Color("afafff")
 const GOLD=Color("ffad65")
 const PRESETS=["linear","step",[0.42,0.0,1.0,1.0],[0.0,0.0,0.58,1.0],[0.42,0.0,0.58,1.0]]

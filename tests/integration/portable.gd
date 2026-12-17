@@ -25,7 +25,7 @@ func check():
 	if not project or project.layers.size()!=5 or project.cursor!=24:
 		fail("save and reopen")
 		return
-	var motion=load("res://addons/anchor/motion_player.gd").new()
+	var motion=load("res://addons/anchor/playback/motion_player.gd").new()
 	root.add_child(motion)
 	if not motion.load_file("res://samples/lamp.motion.json"):
 		fail("cannot load motion")

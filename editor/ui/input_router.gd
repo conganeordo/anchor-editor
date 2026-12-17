@@ -130,7 +130,7 @@ static func _gui_input(host,e):
 			if not l.visible or l.get('locked',false): continue
 			var local=host.stage.local_at(i,p)
 			if local==null: continue
-			if not preload("res://addons/anchor/artwork.gd").hit(l,local): continue
+			if not preload("res://addons/anchor/core/artwork.gd").hit(l,local): continue
 			host.select(i)
 			if l.ids.is_empty():
 				host.dragging="image"

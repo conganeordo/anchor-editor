@@ -36,7 +36,7 @@ static func run(e):
 	e.file_action("open","user://test.anchor.json")
 	if e.dirty or e.frame!=24 or e.r.layers[4].variant!=1: return false
 	print("PASS step textures and file IO")
-	var player=preload("res://addons/anchor/anchor_player.gd").new()
+	var player=preload("res://addons/anchor/playback/anchor_player.gd").new()
 	e.add_child(player)
 	if not player.load_file("user://test.anchor.json"): return false
 	var v=player.view.geo[0][12]

@@ -14,7 +14,7 @@ static func piece(r,title,w,h,body,x,y,ids,soft=false):
 	return l
 
 static func make():
-	var r=preload("res://addons/anchor/rig.gd").new()
+	var r=preload("res://addons/anchor/rigging/rig.gd").new()
 	r.point(Vector2(0,-63),true)
 	r.point(Vector2(0,39),true)
 	for side in [-1,1]:

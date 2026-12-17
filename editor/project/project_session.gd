@@ -1,7 +1,7 @@
 extends RefCounted
 ## Unsaved state belongs to a particular revision, not to a button press.
 ## History never crosses a document boundary.
-const Document=preload("res://addons/anchor/document.gd")
+const Document=preload("res://addons/anchor/core/document.gd")
 const RECOVERY_DIR="user://autosaves"
 const SLOTS=12
 

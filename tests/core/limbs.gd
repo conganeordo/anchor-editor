@@ -1,6 +1,6 @@
 extends SceneTree
 # Controlled two-link sweeps. Compare against reachable radii, not a second solver.
-const Rig=preload("res://addons/anchor/rig.gd")
+const Rig=preload("res://addons/anchor/rigging/rig.gd")
 var examples=[]
 var errors={}
 var worst={}

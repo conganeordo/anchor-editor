@@ -1,5 +1,5 @@
 extends "res://tests/integration/workflow.gd"
-const Rig=preload("res://addons/anchor/rig.gd")
+const Rig=preload("res://addons/anchor/rigging/rig.gd")
 
 func run():
 	editor=load("res://editor/main.tscn").instantiate()

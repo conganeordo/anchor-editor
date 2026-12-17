@@ -119,7 +119,10 @@ def build(engine, out, report):
                 if repo == ROOT:
                     part.extractall(app)
                 elif repo.name == "anchor-godot":
-                    part.extractall(app / "addons/anchor")
+                    for entry in part.namelist():
+                        if entry.startswith("addons/anchor/") and entry.endswith(".gd"):
+                            part.extract(entry, app)
+                    (app / "addons/anchor/LICENSE").write_bytes(part.read("LICENSE"))
     rev = "\n".join(f"{name} {sha}" for name, sha in revisions.items())
     (app / "runtime").mkdir()
     shutil.copy2(engine, app / "runtime/Godot.exe")

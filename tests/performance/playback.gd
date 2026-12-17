@@ -1,7 +1,7 @@
 extends SceneTree
 
-const Editable=preload("res://addons/anchor/anchor_player.gd")
-const Baked=preload("res://addons/anchor/motion_player.gd")
+const Editable=preload("res://addons/anchor/playback/anchor_player.gd")
+const Baked=preload("res://addons/anchor/playback/motion_player.gd")
 var errors=[]
 var players=[]
 var delivered=[[],[]]

@@ -1,9 +1,9 @@
 extends RefCounted
 ## Render a snapshot, never the editable rig. Every run owns a new directory.
-const Settings=preload("res://addons/anchor/render_settings.gd")
-const Stage=preload("res://addons/anchor/stage.gd")
+const Settings=preload("res://addons/anchor/rendering/render_settings.gd")
+const Stage=preload("res://addons/anchor/rendering/stage.gd")
 const Bake=preload("res://editor/export/bake.gd")
-const Rig=preload("res://addons/anchor/rig.gd")
+const Rig=preload("res://addons/anchor/rigging/rig.gd")
 signal progress(text,fraction)
 var cancelled=false
 var folder=""

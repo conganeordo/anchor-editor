@@ -1,7 +1,7 @@
 extends SceneTree
 ## An independent 32 x 240 bitmap. No demo scene, named limbs or preset animation.
-const Rig=preload("res://addons/anchor/rig.gd")
-const Doc=preload("res://addons/anchor/document.gd")
+const Rig=preload("res://addons/anchor/rigging/rig.gd")
+const Doc=preload("res://addons/anchor/core/document.gd")
 var failures=[]
 
 func expect(condition,context):
