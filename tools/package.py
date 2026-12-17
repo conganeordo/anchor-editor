@@ -116,7 +116,7 @@ def build(engine, out, report):
     shutil.copy2(rust, app / rust.name)
     samples = app / "samples"
     samples.mkdir(exist_ok=True)
-    for name in ["lamp.anchor.json", "lamp.motion.json"]:
+    for name in ["lamp.anchor.json", "lamp.motion.json", "Steps.anchor.json", "Left.motion.json", "Right.motion.json"]:
         shutil.copy2(WORK / name, samples / name)
     shutil.copytree(WORK / "灯具 parts", samples / "parts",
                     ignore=lambda folder, entries: [name for name in entries if not name.endswith(".png")])
@@ -138,7 +138,7 @@ def build(engine, out, report):
         raw = report.read_bytes()
         text = raw.decode("utf-16" if raw.startswith((b"\xff\xfe", b"\xfe\xff")) else "utf-8-sig")
         (out / "verification.log").write_text(text.replace(str(ROOT), ".").replace(ROOT.as_posix(), "."), encoding="utf-8")
-    for name in ["reopened.png","pose.png","binding.png","curve.png","library.png","export-config.png","handles.png","help.png"]:
+    for name in ["reopened.png","pose.png","binding.png","curve.png","library.png","export-config.png","handles.png","help.png","studio.png","compact.png","maximized.png","commands.png","steps.png"]:
         shutil.copy2(WORK / name, out / name)
     shutil.copy2(LOCAL / "GodotPlayer/comparison.png", out / "players.png")
     sequence = Path((WORK / "sequence.txt").read_text(encoding="utf-8").strip())

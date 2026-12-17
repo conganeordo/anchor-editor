@@ -57,23 +57,23 @@ func local_at(index,p):
 
 func _draw():
 	if not rig: return
-	var mint=Color("68edc5")
+	var mint=Color("aeacff")
 	if not clean:
-		draw_rect(Rect2(Vector2.ZERO,size),[Color("12161e"),Color("b1bbc5"),Color("282f38")][bg])
+		draw_rect(Rect2(Vector2.ZERO,size),[Color("101011"),Color("b1bbc5"),Color("242426")][bg])
 		if bg==2:
 			for i in range(0,int(size.x),16):
 				for j in range(0,int(size.y),16):
-					if (i+j)%32==0: draw_rect(Rect2(i,j,16,16),Color("414955"))
+					if (i+j)%32==0: draw_rect(Rect2(i,j,16,16),Color("38383b"))
 		var step=32*zoom
 		while step<16: step*=2
 		var x=fposmod(center().x,step)
 		while x<size.x:
 			var y=fposmod(center().y,step)
 			while y<size.y:
-				draw_circle(Vector2(x,y),1,Color("303844"))
+				draw_circle(Vector2(x,y),1,Color("28282c"))
 				y+=step
 			x+=step
-		draw_line(Vector2(0,center().y+203*zoom),Vector2(size.x,center().y+203*zoom),Color("35404e"))
+		draw_line(Vector2(0,center().y+203*zoom),Vector2(size.x,center().y+203*zoom),Color("303034"))
 	draw_set_transform(center(),0,Vector2.ONE*zoom)
 	for g in ghosts:
 		RenderingServer.canvas_item_add_triangle_array(get_canvas_item(),g[0],g[1],PackedColorArray([Color(0.6,0.9,1,0.19)]),g[2],PackedInt32Array(),PackedFloat32Array(),g[3].get_rid())
@@ -99,20 +99,20 @@ func _draw():
 			var a=v[ids[j]]
 			var b=v[ids[j+1]]
 			var c=v[ids[j+2]]
-			draw_polyline([a,b,c],Color(0.2,0.96,0.83,0.55),0.8/zoom)
+			draw_polyline([a,b,c],Color(0.65,0.64,1.0,0.48),0.8/zoom)
 	if box.size!=Vector2.ZERO:
-		draw_rect(box.abs(),Color(0.2,0.9,0.75,0.12))
+		draw_rect(box.abs(),Color(0.65,0.64,1.0,0.12))
 		draw_rect(box.abs(),mint,false,1/zoom)
 	if not pins: return
 	if selected>=0:
 		var line=PackedVector2Array()
 		for id in rig.layers[selected].ids: line.append(rig.points[id].p)
-		if line.size()>1: draw_polyline(line,Color(0.1,0.85,0.75,0.8),2/zoom,true)
+		if line.size()>1: draw_polyline(line,Color(0.65,0.64,1.0,0.8),2/zoom,true)
 	for i in rig.points.size():
 		var a=rig.points[i]
 		var color=Color("ffbf69") if a.fixed else mint
 		if i==active or i in multi: draw_arc(a.p,13/zoom,0,TAU,36,color,1.6/zoom,true)
-		draw_circle(a.p,8/zoom,Color("132136"),true,-1,true)
+		draw_circle(a.p,8/zoom,Color("17171b"),true,-1,true)
 		draw_circle(a.p,5.4/zoom,color,true,-1,true)
-		if a.fixed: draw_rect(Rect2(a.p-Vector2.ONE*2.6/zoom,Vector2.ONE*5.2/zoom),Color("132136"))
-		else: draw_circle(a.p,2.6/zoom,Color("132136"))
+		if a.fixed: draw_rect(Rect2(a.p-Vector2.ONE*2.6/zoom,Vector2.ONE*5.2/zoom),Color("17171b"))
+		else: draw_circle(a.p,2.6/zoom,Color("17171b"))

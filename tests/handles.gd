@@ -16,7 +16,7 @@ func run():
 	editor.stage.zoom=1.3
 	editor.stage.pan=Vector2(37,19)
 	await settle()
-	await click(editor.timeline.position+Vector2(editor.timeline.px(24),60))
+	await click(editor.timeline.position+Vector2(editor.timeline.px(24),editor.timeline.HEADER+10))
 	await key(KEY_R)
 	var s=editor.stage
 	var h=s.handles

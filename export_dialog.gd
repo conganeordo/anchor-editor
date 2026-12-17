@@ -77,7 +77,7 @@ func init(owner):
 	audio.text="MP4 包含参考音频（已导入 MP3 时）"
 	audio.button_pressed=config.audio
 	col.add_child(audio)
-	preview.add_theme_color_override("font_color",Color("68edc5"))
+	preview.add_theme_color_override("font_color",Color("c2c2ff"))
 	col.add_child(preview)
 	note.add_theme_color_override("font_color",Color("ffbd82"))
 	col.add_child(note)

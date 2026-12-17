@@ -23,7 +23,7 @@ Confirm-AnchorResult
 Confirm-AnchorResult
 & $Python tools/compare.py
 Confirm-AnchorResult
-foreach ($case in 'curves', 'variants', 'handles', 'startup') {
+foreach ($case in 'curves', 'variants', 'handles', 'startup', 'workspace') {
     $ui = & $Godot --audio-driver Dummy --path . --quit-after 900 --script "res://tests/$case.gd" 2>&1
     $ui
     if ($LASTEXITCODE -or ($ui -match 'ERROR:|^FAIL ') -or !($ui -match '^PASS ')) {
@@ -34,6 +34,16 @@ $workflow = & $Godot --audio-driver Dummy --path . --quit-after 5000 --script re
 $workflow
 if ($LASTEXITCODE -or ($workflow -match 'ERROR:|^FAIL ') -or !($workflow -match 'PASS lamp input workflow')) {
     throw "Graphical workflow regression"
+}
+$steps = & $Godot --headless --path . --quit-after 500 --script res://examples/steps/create.gd 2>&1
+$steps
+if ($LASTEXITCODE -or ($steps -match 'ERROR:|^FAIL ') -or !($steps -match 'PASS two editable clips')) {
+    throw "Steps generation failed"
+}
+$edit = & $Godot --audio-driver Dummy --path . --quit-after 1000 --script res://tests/steps.gd -- --template res://.local/workflow/Steps.anchor.json 2>&1
+$edit
+if ($LASTEXITCODE -or ($edit -match 'ERROR:|^FAIL ') -or !($edit -match 'PASS modify Steps')) {
+    throw "Steps editing failed"
 }
 $exports = & $Godot --audio-driver Dummy --path . --quit-after 2500 --script res://tests/export.gd 2>&1
 $exports
@@ -53,6 +63,8 @@ function Compare-AnchorClip($Source, $Motion) {
 }
 Compare-AnchorClip .local/demo.anchor.json .local/demo.motion.json
 $lamp = Join-Path '.local/workflow' (([string][char]0x5DE5)+[char]0x4F5C+[char]0x706F+'.anchor.json')
+Compare-AnchorClip .local/workflow/Steps.anchor.json .local/workflow/Left.motion.json
+Compare-AnchorClip .local/workflow/Steps.anchor.json .local/workflow/Right.motion.json
 Compare-AnchorClip $lamp .local/workflow/lamp.motion.json
 foreach ($mode in 0..2) {
     foreach ($clip in 'network', 'fold') {

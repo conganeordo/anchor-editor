@@ -1,7 +1,7 @@
 extends Control
 ## Interactive cubic easing graph, normalized time on X and progress on Y.
 const Motion=preload("res://motion.gd")
-const GREEN=Color("68edc5")
+const ACCENT=Color("afafff")
 const GOLD=Color("ffad65")
 const PRESETS=["linear","step",[0.42,0.0,1.0,1.0],[0.0,0.0,0.58,1.0],[0.42,0.0,0.58,1.0]]
 var curve="linear"
@@ -38,13 +38,13 @@ func _draw():
 	for i in 5:
 		var rect=Rect2(8+i*(size.x-10)/5.0,5,(size.x-10)/5.0-6,32)
 		var selected=typeof(curve)==typeof(PRESETS[i]) and curve==PRESETS[i]
-		draw_rect(rect,Color("255549") if selected else Color("2c3546"))
-		draw_string(font,rect.position+Vector2(0,21),["线性","阶跃","缓入","缓出","缓入缓出"][i],HORIZONTAL_ALIGNMENT_CENTER,rect.size.x,14,GREEN if selected else Color.WHITE)
-	draw_rect(chart,Color("121822"))
+		draw_rect(rect,Color("383750") if selected else Color("2a2a2f"))
+		draw_string(font,rect.position+Vector2(0,21),["线性","阶跃","缓入","缓出","缓入缓出"][i],HORIZONTAL_ALIGNMENT_CENTER,rect.size.x,14,ACCENT if selected else Color.WHITE)
+	draw_rect(chart,Color("141415"))
 	for n in 11:
 		var x=chart.position.x+chart.size.x*n/10.0
 		var y=chart.position.y+chart.size.y*n/10.0
-		var color=Color("3e4a5f") if n%5==0 else Color("212b3a")
+		var color=Color("39393e") if n%5==0 else Color("232326")
 		draw_line(Vector2(x,chart.position.y),Vector2(x,chart.end.y),color)
 		draw_line(Vector2(chart.position.x,y),Vector2(chart.end.x,y),color)
 		if n%5==0:
@@ -58,13 +58,13 @@ func _draw():
 		for i in 129:
 			var u=i/128.0
 			line.append(screen(Vector2(u,Motion.ease_fraction(curve,u))))
-	draw_polyline(line,GREEN,2.5,true)
+	draw_polyline(line,ACCENT,2.5,true)
 	if not (curve is String and curve=="step"):
 		for i in 2:
 			var p=screen(handle(i))
 			var point=screen(Vector2.ONE*i)
 			draw_line(point,p,GOLD,1.5,true)
-			draw_circle(point,4,GREEN,true,-1,true)
+			draw_circle(point,4,ACCENT,true,-1,true)
 			draw_circle(p,9 if i in [pressed,hover] else 7,GOLD,true,-1,true)
 			draw_circle(p,3,Color("18202e"))
 	var a=handle(0)

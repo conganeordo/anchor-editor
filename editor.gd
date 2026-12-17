@@ -5,20 +5,25 @@ const Demo=preload("res://demo.gd")
 const Rig=preload("res://rig.gd")
 const Doc=preload("res://document.gd")
 const Stage=preload("res://stage.gd")
-const BG=Color("191e28")
-const BOX=Color("282f3d")
-const LIGHT=Color("e9eef7")
-const MUTED=Color("9ba9bd")
-const MINT=Color("68edc5")
-const DARK=Color("10151d")
-var LEFT=250
-var RIGHT=270
+const Chrome=preload("res://ui/chrome.gd")
+var chrome=Chrome.new()
+var left_pref=220
+var right_pref=252
+var LEFT=220
+var RIGHT=252
+var left_hidden=false
+var right_hidden=false
+var before_focus=[false,false]
+var auto_fit=true
 var LAST:
 	get: return r.duration
 var channel="pose"
 var curve="linear"
 var timeline=preload("res://timeline.gd").new()
-var timeline_height=276
+const Workspace=preload("res://ui/workspace.gd")
+var timeline_pref=232
+var timeline_height=232
+var use_preferences=false
 var onion=false
 var output_format="png"
 var panels=preload("res://panels.gd").new()
@@ -31,7 +36,6 @@ var down_at=Vector2.ZERO
 var r=Demo.make()
 var stage=Stage.new()
 var font=SystemFont.new()
-var actions=[]
 var tool=0
 var dragging=""
 var last_pos=Vector2.ZERO
@@ -44,7 +48,7 @@ var history:
 	get: return session.history
 var future:
 	get: return session.future
-var message="拖动绿色锚点摆姿势，右键切换固定"
+var message="拖动锚点摆姿势，右键切换固定"
 var dirty:
 	get: return session.dirty()
 var dialog_open=false
@@ -65,16 +69,22 @@ func _ready():
 	add_child(stage)
 	add_child(timeline)
 	timeline.setup(self)
+	chrome.setup(self)
 	panels.setup(self)
-	resized.connect(layout)
+	resized.connect(func():layout(auto_fit))
 	get_window().files_dropped.connect(import_files)
 	get_tree().auto_accept_quit=false
-	if DisplayServer.get_name()!="headless": get_window().min_size=Vector2i(960,620)
+	if DisplayServer.get_name()=="headless":
+		get_window().size=Vector2i(1180,750)
+	else:
+		get_window().min_size=Vector2i(960,620)
+	use_preferences=get_tree().get_script()==null and not Array(OS.get_cmdline_user_args()).any(func(arg):return arg in ["--capture","--test","--compare"])
+	if use_preferences: Workspace.load_layout(self)
 	layout()
 	select(3)
 	stage.active=4
 	refresh()
-	if not session.recovery_entries().is_empty() and "--capture" not in OS.get_cmdline_user_args(): refresh("有自动保存的工程，点右侧「恢复」可打开")
+	if not session.recovery_entries().is_empty() and "--capture" not in OS.get_cmdline_user_args(): refresh("有自动保存的工程，按 F1 可恢复")
 	startup_file(OS.get_cmdline_user_args())
 	if "--compare" in OS.get_cmdline_user_args(): call_deferred("compare")
 	if "--test" in OS.get_cmdline_user_args(): call_deferred("test")
@@ -110,20 +120,88 @@ func capture():
 	get_tree().quit()
 
 func layout(fit=true):
-	LEFT=mini(LEFT,int(size.x)-815)
-	RIGHT=mini(RIGHT,int(size.x)-LEFT-570)
-	timeline_height=clampi(timeline_height,194,int(size.y)-428)
+	if not panels.editor: return
+	var available=maxi(0,int(size.x)-400)
+	LEFT=0 if left_hidden else clampi(left_pref,188,mini(440,available-(0 if right_hidden else 232)))
+	RIGHT=0 if right_hidden else clampi(right_pref,232,mini(460,available-LEFT))
+	timeline_height=clampi(timeline_pref,156,maxi(156,int(size.y)-328))
 	timeline.position=Vector2(0,size.y-timeline_height)
-	timeline.size=Vector2(size.x,timeline_height-33)
-	timeline.hsplit=LEFT
+	timeline.size=Vector2(size.x,timeline_height-Chrome.FOOT)
+	timeline.hsplit=maxi(190,LEFT)
 	panels.layout()
-	stage.position=Vector2(LEFT+1,105)
-	stage.size=Vector2(size.x-LEFT-RIGHT-2,size.y-106-timeline_height)
-	if not fit: return
-	stage.zoom=clampf(stage.size.y/506,0.3,3)
-	stage.pan=Vector2.ZERO
+	stage.position=Vector2(LEFT+1,Chrome.TOP+Chrome.TOOLS)
+	stage.size=Vector2(size.x-LEFT-RIGHT-2,size.y-stage.position.y-timeline_height)
+	if fit:
+		auto_fit=true
+		stage.zoom=clampf(minf(stage.size.y/492,stage.size.x/460),0.08,8)
+		stage.pan=Vector2.ZERO
 	stage.queue_redraw()
 	queue_redraw()
+
+func toggle_side(side):
+	if side==0: left_hidden=not left_hidden
+	else: right_hidden=not right_hidden
+	layout(auto_fit)
+
+func focus_mode():
+	if left_hidden and right_hidden:
+		left_hidden=before_focus[0]
+		right_hidden=before_focus[1]
+	else:
+		before_focus=[left_hidden,right_hidden]
+		left_hidden=true
+		right_hidden=true
+	layout(auto_fit)
+
+func canvas_zoom(factor):
+	auto_fit=false
+	var prior=stage.zoom
+	stage.zoom=clampf(prior*factor,0.08,8)
+	stage.pan*=stage.zoom/prior
+	stage.queue_redraw()
+	queue_redraw()
+
+func reset_workspace():
+	Workspace.reset(self)
+
+func find_layer():
+	if left_hidden: toggle_side(0)
+	panels.search.grab_focus()
+	panels.search.select_all()
+
+func new_project():
+	confirm_change(func(): reset_doc(Rig.new()))
+
+func file_menu():
+	var menu=PopupMenu.new()
+	menu.name="FileActions"
+	add_child(menu)
+	var entries=file_actions()
+	for entry in entries: menu.add_icon_item(Chrome.Icons.get_icon(entry[0]),entry[1])
+	menu.id_pressed.connect(func(i): entries[i][2].call_deferred())
+	menu.popup_hide.connect(menu.queue_free)
+	menu.position=Vector2i(get_screen_transform()*chrome.buttons.more.box.end-Vector2(28,0))
+	menu.popup()
+
+func file_actions():
+	return [
+		["save_as","另存为   Ctrl+Shift+S",save_project.bind(true)],
+		["sample","打开内置示例",func(): confirm_change(func(): reset_doc(Demo.make()))],
+		["recover","恢复自动保存的副本",recovery_dialog],
+		["fit","重置工作区布局",reset_workspace],
+		["help","最近工程与帮助   F1",show_help]]
+
+func command_palette():
+	if dialog_open or exporting: return
+	playing=false
+	dialog_open=true
+	var palette=preload("res://ui/commands.gd").new()
+	add_child(palette)
+	palette.open(self)
+
+func _get_tooltip(at):
+	var entry=chrome.hit(at)
+	return entry.get("tip","")
 
 func select(i):
 	stage.handles.visible=false
@@ -284,65 +362,15 @@ func rect(box,color,radius=0):
 	style.set_corner_radius_all(radius)
 	draw_style_box(style,box)
 
-func label_at(x,y,title,c=LIGHT,fs=14,width=-1):
+func label_at(x,y,title,c=Chrome.TEXT,fs=13,width=-1):
 	draw_string(font,Vector2(x,y),title,HORIZONTAL_ALIGNMENT_LEFT,width,fs,c)
-
-func btn(x,y,w,title,fn,on=false,h=32,flat=false):
-	var box=Rect2(x,y,w,h)
-	if on or not flat: rect(box,MINT if on else (Color("3a465b") if box.has_point(get_local_mouse_position()) else BOX),6)
-	draw_string(font,Vector2(x,y+h*0.5+5),title,HORIZONTAL_ALIGNMENT_CENTER,w,14,DARK if on else LIGHT)
-	actions.append([box,fn])
 
 func _draw():
 	var title=session.path.get_file() if not session.path.is_empty() else "未命名"
 	title=("● " if dirty else "")+title+"  ·  Anchor"
 	if get_window().title!=title: get_window().title=title
-	actions.clear()
-	var w=size.x
-	var h=size.y
-	var x=w-RIGHT
-	var bottom=h-timeline_height
-	rect(Rect2(0,0,w,h),BG)
-	rect(Rect2(0,0,w,56),DARK)
-	draw_circle(Vector2(30,27),12,MINT,false,3,true)
-	draw_circle(Vector2(30,27),4,MINT)
-	label_at(53,35,"ANCHOR",LIGHT,21)
-	btn(151,12,64,"F1 帮助",show_help,false,32,true)
-	btn(223,12,62,"空白",func(): confirm_change(func(): reset_doc(Rig.new())))
-	btn(292,12,62,"示例",func(): confirm_change(func(): reset_doc(Demo.make())))
-	btn(361,12,62,"打开",func(): browse("open"))
-	btn(430,12,75,"保存 *" if dirty else "保存",save_project)
-	btn(522,12,64,"撤销",func(): back(history,future))
-	btn(593,12,64,"重做",func(): back(future,history))
-	btn(w-423,12,91,output_format.to_upper()+" ▾",format_menu)
-	btn(w-325,12,80,"导出设置",export_dialog)
-	btn(w-238,12,104,"导出动画",func(): browse("sequence"))
-	btn(w-127,12,111,"＋ 导入图片",func(): browse("import"),true)
-	btn(668,12,80,"另存为",func(): browse("save"))
-	btn(756,12,110,"参考音频 ●" if r.clips[r.current].has("guide") else "＋ 参考音频",func(): browse("audio"))
-	label_at(17,89,"图层   %02d"%r.layers.size(),LIGHT,16)
-	btn(LEFT-105,65,41,"↑",move_layer.bind(1))
-	btn(LEFT-58,65,41,"↓",move_layer.bind(-1))
-	btn(11,bottom-42,94,"删除图层",remove_layer)
-	btn(111,bottom-42,96,"＋ 图片",func(): browse("import"))
-	rect(Rect2(LEFT,56,1,bottom-56),DARK)
-	for i in 3:
-		btn(LEFT+15+i*99,65,92,["V  拖动","A  加锚点","F  固定"][i],set_tool.bind(i),tool==i)
-	btn(LEFT+320,65,62,"网格",toggle_mesh,stage.mesh)
-	btn(LEFT+389,65,62,"锚点",toggle_pins,stage.pins)
-	if x-LEFT>=690:
-		btn(LEFT+466,65,105,"动画模式" if animating else "摆放模式",toggle_mode,animating)
-	btn(x-97,65,84,"%d%% 适配"%round(stage.zoom*100),layout)
-	rect(Rect2(x,56,1,bottom-56),DARK)
-	x+=16
-	label_at(x,89,"属性",LIGHT,16)
-	if stage.active>=0:
-		var pos=r.points[stage.active].p
-		label_at(x+78,88,"X %.1f    Y %.1f"%[pos.x,pos.y],MUTED,13)
+	chrome.draw()
 	timeline.queue_redraw()
-	rect(Rect2(0,h-33,w,33),DARK)
-	label_at(17,h-11,message,MINT,13,w-260)
-	label_at(w-211,h-11,"兼容模式   /   ANCHOR  预览版",MUTED,12)
 
 func show_help():
 	Welcome.show(self)
@@ -609,7 +637,9 @@ func _gui_input(e):
 		return
 	if snap: p=p.snapped(Vector2(8,8))
 	if e is InputEventMouseMotion:
-		if dragging=="": queue_redraw()
+		if dragging=="":
+			chrome.mouse=m
+			queue_redraw()
 		if dragging in ["pin","multi","image"] and not drag_started:
 			if m.distance_to(down_at)<2: return
 			remember()
@@ -634,6 +664,7 @@ func _gui_input(e):
 				else: refresh()
 			"paint": paint_at(p)
 			"pan":
+				auto_fit=false
 				stage.pan+=e.relative
 				stage.queue_redraw()
 			"pin":
@@ -659,16 +690,18 @@ func _gui_input(e):
 	if e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 		var dir=1 if e.button_index==MOUSE_BUTTON_WHEEL_UP else -1
 		if stage.get_rect().has_point(m):
+			auto_fit=false
 			stage.zoom=clampf(stage.zoom*pow(1.15,dir),0.08,8)
 			stage.pan=m-stage.position-stage.size*0.5-p*stage.zoom
 			stage.queue_redraw()
 		queue_redraw()
 		return
 	if e.button_index==MOUSE_BUTTON_LEFT:
-		for a in actions:
-			if a[0].has_point(m):
-				a[1].call()
-				return
+		var action=chrome.hit(m)
+		if not action.is_empty():
+			if action.enabled: action["call"].call()
+			queue_redraw()
+			return
 	if not stage.get_rect().has_point(m): return
 	last_pos=p
 	down_at=m
@@ -723,6 +756,19 @@ func _gui_input(e):
 			return
 
 var grab_offset=Vector2.ZERO
+func _input(e):
+	if not e is InputEventKey or not e.pressed or e.echo or exporting or dialog_open or dragging!="": return
+	if get_viewport().gui_get_focus_owner() is LineEdit:
+		if get_viewport().gui_get_focus_owner()==panels.search and e.keycode==KEY_ESCAPE:
+			panels.search.clear()
+			panels.search.release_focus()
+			panels.stale=true
+			get_viewport().set_input_as_handled()
+		return
+	if e.keycode==KEY_TAB and not e.ctrl_pressed:
+		get_viewport().set_input_as_handled()
+		focus_mode()
+
 func _unhandled_key_input(e):
 	if get_viewport().gui_get_focus_owner() is LineEdit: return
 	if e is InputEventKey and e.pressed and e.keycode==KEY_ESCAPE and dragging=="handle":
@@ -738,7 +784,10 @@ func _unhandled_key_input(e):
 			KEY_Z: back(history,future)
 			KEY_Y: back(future,history)
 			KEY_S: save_project(e.shift_pressed)
-			KEY_N: confirm_change(func(): reset_doc(Rig.new()))
+			KEY_N: new_project()
+			KEY_E: browse("sequence")
+			KEY_P: command_palette()
+			KEY_F: find_layer()
 			KEY_O: browse("open")
 		return
 	match e.keycode:
@@ -896,7 +945,7 @@ func format_menu():
 		output_format=formats[i]
 		queue_redraw())
 	menu.popup_hide.connect(menu.queue_free)
-	menu.position=Vector2i(get_screen_transform()*Vector2(size.x-423,46))
+	menu.position=Vector2i(get_screen_transform()*Vector2(size.x-194,39))
 	menu.popup()
 
 func export_frames(dir):
@@ -941,6 +990,9 @@ func export_frames(dir):
 func cancel_export():
 	if current_job: current_job.cancel()
 
+func _exit_tree():
+	if use_preferences: Workspace.save_layout(self)
+
 func _notification(what):
 	if what in [NOTIFICATION_WM_CLOSE_REQUEST,NOTIFICATION_APPLICATION_FOCUS_OUT] and dragging=="handle":
 		dragging=""
@@ -976,6 +1028,7 @@ func locked_point(id):
 
 func toggle_snap():
 	snap=not snap
+	queue_redraw()
 
 func cycle_bg():
 	stage.bg=(stage.bg+1)%3
@@ -1222,7 +1275,7 @@ func create_mesh(n,alpha):
 	l.soft=true
 	r.MeshTools.generate(l,n,alpha)
 	stage.mesh=true
-	refresh("生成 %d 个顶点 · 红色刚性，绿色柔性"%l.coords.size())
+	refresh("生成 %d 个顶点 · 红色刚性，紫色柔性"%l.coords.size())
 
 func mesh_tool(i):
 	stage.handles.visible=false
@@ -1381,7 +1434,7 @@ func clip_menu(creating=false):
 		if index<n: switch_clip(titles[index])
 		else: manage_clip.call_deferred(index-n))
 	menu.popup_hide.connect(menu.queue_free)
-	var loc=get_screen_transform()*Vector2(752 if creating else 630,size.y-timeline_height+42)
+	var loc=get_screen_transform()*Vector2(407 if creating else 284,size.y-timeline_height+34)
 	menu.position=Vector2i(loc)
 	menu.popup()
 

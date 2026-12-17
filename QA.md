@@ -1,5 +1,11 @@
 # Anchor 开发预览版验收
 
+## 紧凑工作区回归
+
+verify.ps1 运行 tests/workspace.gd，检查默认窗口、960×620 和当前屏幕最大化下的按钮尺寸、碰撞、画布和视口比例。另测图层过滤、右键操作、数值取消、布局保存与恢复、命令搜索及键盘执行。
+
+examples/steps/create.gd 检查左右脚两段动画共 96 帧的身体漂移、脚踝位置、腿长和换图时机。tests/steps.gd 从模板打开，在时间轴选择脚踝轨道后拖动，验证重新采样、序列化、撤销和播放。两段动作另与 Rust 对照。
+
 2026-12-17，Windows x64，Godot 4.8 stable，Compatibility / OpenGL，AMD Radeon RX 580 2048SP。以下记录来自本机实测。原有 v0.9.0 标签保持不变，不能凭标签推断这里的能力。
 
 ## 如何复现

@@ -103,7 +103,7 @@ func choose_layer(i):
 
 func button(title):
 	for b in editor.panels.inspector.find_children("*","Button",true,false):
-		if b.text==title:
+		if b.get_meta("command_title",b.text)==title:
 			editor.panels.scroller.ensure_control_visible(b)
 			await settle()
 			await click(b.get_global_rect().get_center())
@@ -126,7 +126,7 @@ func run():
 	await settle()
 	phase="create"
 	print("Canvas ",editor.size," zoom ",editor.stage.zoom)
-	await click(Vector2(250,28))
+	await click(editor.chrome.buttons.new.box.get_center())
 	expect(editor.r.layers.is_empty(),"new blank document")
 	root.files_dropped.emit(PackedStringArray(paths))
 	await settle()
@@ -167,10 +167,10 @@ func run():
 	await key(KEY_V)
 	await key(KEY_K)
 	expect(editor.r.keys.has(0),"record first frame")
-	await click(Vector2(editor.timeline_x(editor.LAST),editor.timeline.position.y+60))
+	await click(Vector2(editor.timeline_x(editor.LAST),editor.timeline.position.y+editor.timeline.HEADER+10))
 	await key(KEY_K)
 	expect(editor.r.keys.has(editor.LAST),"loop closure key")
-	await click(Vector2(editor.timeline_x(24),editor.timeline.position.y+60))
+	await click(Vector2(editor.timeline_x(24),editor.timeline.position.y+editor.timeline.HEADER+10))
 	expect(int(editor.frame)==24,"timeline seek")
 	await drag(design(238,85),design(277,200))
 	var shade=editor.r.points[2].p
@@ -232,7 +232,7 @@ func run():
 		d.file_selected.emit(target)
 		await settle()
 	expect(not editor.dirty and FileAccess.file_exists(target),"saved")
-	await click(Vector2(250,28))
+	await click(editor.chrome.buttons.new.box.get_center())
 	await key(KEY_O,true)
 	d=file_dialog()
 	expect(d!=null,"open dialog")
@@ -244,9 +244,9 @@ func run():
 		await finish()
 		return
 	expect(editor.frame==24 and editor.r.layers[4].variant==1,"reopened on authored frame")
-	await click(Vector2(editor.timeline_x(0),editor.timeline.position.y+60))
+	await click(Vector2(editor.timeline_x(0),editor.timeline.position.y+editor.timeline.HEADER+10))
 	expect(editor.r.layers[4].variant==0,"reopened first texture")
-	await click(Vector2(editor.timeline_x(24),editor.timeline.position.y+60))
+	await click(Vector2(editor.timeline_x(24),editor.timeline.position.y+editor.timeline.HEADER+10))
 	expect(editor.r.points[2].p.distance_to(shade)<0.05,"reopened position")
 	expect(editor.r.points[4].p.distance_to(tip)<0.05,"reopened flexible cable")
 	await screenshot("reopened")
@@ -258,7 +258,7 @@ func run():
 	expect(not is_equal_approx(editor.frame,at),"moving time")
 	await key(KEY_SPACE)
 	expect(not editor.playing,"space pauses animation")
-	await click(Vector2(editor.timeline_x(24),editor.timeline.position.y+60))
+	await click(Vector2(editor.timeline_x(24),editor.timeline.position.y+editor.timeline.HEADER+10))
 	if visual and "--export-workflow" in OS.get_cmdline_user_args():
 		phase="export"
 		await export_by_ui("motion")
@@ -267,15 +267,14 @@ func run():
 	await finish()
 
 func export_by_ui(fmt):
-	var w=editor.size.x
-	await click(Vector2(w-385,24))
+	await click(editor.chrome.buttons.format.box.get_center())
 	var menu=editor.get_node_or_null("OutputFormats")
 	if menu:
 		menu.id_pressed.emit(["png","gif","webp","mp4","motion"].find(fmt))
 		menu.hide()
 		await settle()
 	expect(editor.output_format==fmt,"format "+fmt)
-	await click(Vector2(w-200,26))
+	await click(editor.chrome.buttons.export.box.get_center())
 	var d=file_dialog()
 	if not d:
 		expect(false,"directory dialog")

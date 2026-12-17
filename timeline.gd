@@ -1,17 +1,18 @@
 extends Control
 ## Dope sheet. The document stores frame numbers; pixels only live here.
+const Icons=preload("res://ui/icons.gd")
 const Tracks=preload("res://tracks.gd")
-const TEXT=Color("dfe7f4")
-const SUB=Color("96a8bf")
-const INK=Color("101621")
-const LINE=Color("2a3446")
-const MINT=Color("68edc5")
-const ORANGE=Color("ffac6e")
-const BLUE=Color("87baff")
+const TEXT=Color("c5c5cc")
+const SUB=Color("92929e")
+const INK=Color("121213")
+const LINE=Color("323235")
+const MINT=Color("acacff")
+const ORANGE=Color("ffaf68")
+const BLUE=Color("7ab9f4")
 const GAP=7
-const HEADER=46
-const RULER=26
-const ROW=28
+const HEADER=36
+const RULER=25
+const ROW=23
 var editor: WeakRef
 var e:
 	get: return editor.get_ref()
@@ -27,7 +28,6 @@ var start=Vector2.ZERO
 var endpoint=Vector2.ZERO
 var base_first=0
 var base_time=0.0
-var base_height=0
 var delta=0
 var drag_copy=false
 var hold_lane={}
@@ -129,44 +129,61 @@ func label(x,y,title,c=TEXT,fs=13,w=-1,align=HORIZONTAL_ALIGNMENT_LEFT):
 func fill(x,y,w,h,c):
 	draw_rect(Rect2(x,y,w,h),c)
 
-func tool(x,w,title,fn,on=false,tip=""):
-	var box=Rect2(x,10,w,29)
+func tool(x,id,fn,tip,on=false,w=27,text=""):
+	var box=Rect2(x,6,w,26)
 	var over=box.has_point(mouse_at)
-	var style=StyleBoxFlat.new()
-	style.bg_color=MINT if on else (Color("43516a") if over else Color("293344"))
-	style.set_corner_radius_all(5)
-	draw_style_box(style,box)
-	label(x+3,29,title,INK if on else TEXT,13,w-6,HORIZONTAL_ALIGNMENT_CENTER)
-	buttons.append([box,fn,tip])
+	var color=Color("c1c1ca")
+	var primary=id in ["play","pause"]
+	if on or over or primary:
+		var style=StyleBoxFlat.new()
+		style.bg_color=(Color("432c32") if id=="record" else Color("383750")) if on else Color("333337")
+		if primary: style.bg_color=Color("c6c5ff") if over else MINT
+		elif over and on: style.bg_color=Color("49485b")
+		style.set_corner_radius_all(4)
+		draw_style_box(style,box)
+		color=INK if primary else (Color("ff8c98") if id=="record" and on else (Color("c4c3ff") if on else Color.WHITE))
+	if text=="":
+		Icons.paint(self,id,box.get_center(),color,16)
+	else:
+		var gap=18 if id=="clip" else 0
+		label(x+3,23,text,color,12,w-6-gap,HORIZONTAL_ALIGNMENT_CENTER)
+		if gap: Icons.paint(self,"chevron",Vector2(box.end.x-11,19),SUB,12)
+	buttons.append([box,fn,tip,id])
+
+func button_center(id):
+	for b in buttons:
+		if b[3]==id: return position+b[0].get_center()
+	return Vector2(-1,-1)
 
 func _draw():
 	if not editor or not e: return
 	update_lanes()
 	buttons.clear()
 	fill(0,0,size.x,size.y,INK)
-	fill(0,0,size.x,HEADER,Color("1b212c"))
-	fill(0,0,size.x,3,LINE)
-	fill(size.x/2-32,1,64,3,SUB)
-	tool(12,54,"暂停" if e.playing else "播放",e.toggle_play,true,"空格 · 播放或暂停")
-	tool(72,35,"|◀",go.bind(0),false,"回到第一帧")
-	tool(112,34,"‹",step_key.bind(-1),false,"上一关键帧")
-	tool(151,34,"›",step_key.bind(1),false,"下一关键帧")
-	label(198,29,"%d / %d · %d fps"%[e.frame,e.LAST,e.r.fps],TEXT,13,136)
-	tool(332,77,"◆  记录",insert_key,false,"K · 在当前轨道记录")
-	tool(414,58,"删除",remove_keys,false,"Delete · 删除选中关键帧")
-	tool(477,73,"自动记录",e.toggle_auto,e.auto_key)
-	tool(556,65,"洋葱皮",e.toggle_onion,e.onion,"显示前后三帧")
-	tool(630,116,e.r.current,e.clip_menu,false,"切换或管理动画片段")
-	tool(752,66,"＋片段",e.new_clip)
-	tool(824,73,"时长",e.clip_settings,false,"修改结束帧和帧率")
-	tool(903,99,e.curve_name(),e.edit_curve,false,"当前帧之后的插值")
-	tool(1008,72,"事件",e.add_event)
-	tool(size.x-208,42,"−",set_zoom.bind(0.5,px(e.frame)))
-	tool(size.x-160,92,"%d%% 适配"%roundi(zoom*100),fit_view)
-	tool(size.x-62,48,"＋",set_zoom.bind(2.0,px(e.frame)))
-	fill(0,HEADER,size.x,RULER,Color("151b26"))
-	label(16,HEADER+18,"轨道   %02d"%states.size(),SUB,13)
-	label(hsplit-108,HEADER+18,"缩放  Ctrl + 滚轮",SUB,11)
+	fill(0,0,size.x,HEADER,Color("1e1e20"))
+	fill(0,0,size.x,3,Color("101011"))
+	fill(size.x/2-21,1,42,2,Color("606067"))
+	tool(10,"start",go.bind(0),"回到第一帧")
+	tool(39,"prev",step_key.bind(-1),"上一关键帧")
+	tool(69,"pause" if e.playing else "play",e.toggle_play,"播放或暂停   Space",false,32)
+	tool(103,"next",step_key.bind(1),"下一关键帧")
+	label(143,23,"%d / %d   ·   %d fps"%[e.frame,e.LAST,e.r.fps],TEXT,12,130)
+	for x in [135,279,466,608]: fill(x,11,1,16,LINE)
+	tool(287,"clip",e.clip_menu,"切换或管理片段  ·  "+e.r.current,false,112,e.r.current)
+	tool(402,"plus",e.new_clip,"新建或复制片段")
+	tool(431,"clock",e.clip_settings,"修改结束帧和帧率")
+	tool(475,"key",insert_key,"记录关键帧   K")
+	tool(504,"unkey",remove_keys,"删除关键帧   Delete")
+	tool(533,"record",e.toggle_auto,"自动记录"+("已开启" if e.auto_key else "已关闭"),e.auto_key)
+	tool(562,"onion",e.toggle_onion,"洋葱皮 · 显示前后三帧",e.onion)
+	tool(616,"curve",e.edit_curve,"编辑出段插值 · "+e.curve_name())
+	tool(645,"flag",e.add_event,"编辑当前帧事件")
+	tool(size.x-125,"minus",set_zoom.bind(0.5,px(e.frame)),"缩小时间轴")
+	tool(size.x-96,"fit",fit_view,"适配完整片段",false,58,"%d%%"%roundi(zoom*100))
+	tool(size.x-36,"plus",set_zoom.bind(2.0,px(e.frame)),"放大时间轴")
+	fill(0,HEADER,size.x,RULER,Color("1b1b1e"))
+	label(13,HEADER+16,"轨道    %02d"%states.size(),SUB,12)
+	label(hsplit-103,HEADER+16,"Ctrl + 滚轮缩放",SUB,11)
 	var step=1
 	var magnitude=1
 	while spacing()*step<48:
@@ -183,17 +200,17 @@ func _draw():
 		var item=states[i]
 		var on=Tracks.same(item,current)
 		var tint=color_for(item)
-		fill(0,y-ROW/2,hsplit,ROW-1,Color("26413f") if on else Color("1b222e"))
-		fill(hsplit,y-ROW/2,size.x-hsplit,ROW-1,Color("172e30") if on else Color("141b26"))
+		fill(0,y-ROW/2,hsplit,ROW-1,Color("302f3e") if on else Color("1c1c1e"))
+		fill(hsplit,y-ROW/2,size.x-hsplit,ROW-1,Color("22212b") if on else Color("18181a"))
 		fill(12,y-6,3,12,tint)
-		label(24,y+5,item.title,MINT if on else TEXT,13,hsplit-64)
+		label(24,y+5,item.title,MINT if on else TEXT,12,hsplit-64)
 		label(hsplit-40,y+4,str(Tracks.times(e.r,item).size()),SUB,11,27,HORIZONTAL_ALIGNMENT_RIGHT)
 	for i in range(int(ceil(origin/minor))*minor,mini(e.LAST,floori(origin+span()))+1,minor):
 		var x=px(i)
 		if i%step==0:
 			label(x-20,HEADER+16,str(i),SUB,11,40,HORIZONTAL_ALIGNMENT_CENTER)
 			fill(x,HEADER+19,1,size.y-HEADER-19,LINE)
-		else: fill(x,HEADER+20,1,5,Color("415067"))
+		else: fill(x,HEADER+20,1,5,Color("535358"))
 	for i in range(first,mini(first+rows_visible(),states.size())):
 		var item=states[i]
 		var y=row_y(i)
@@ -216,7 +233,7 @@ func _draw():
 				if dest>=hsplit+5: diamond(dest,y,Color.WHITE)
 	var x=px(e.frame)
 	if x>hsplit and x<size.x-6:
-		fill(x-1,HEADER+20,2,size.y-HEADER-20,ORANGE)
+		fill(x,HEADER+20,1,size.y-HEADER-20,ORANGE)
 		draw_colored_polygon([Vector2(x-6,HEADER+17),Vector2(x+6,HEADER+17),Vector2(x,HEADER+25)],ORANGE)
 	if action=="rect":
 		var rect=Rect2(start,endpoint-start).abs()
@@ -224,7 +241,7 @@ func _draw():
 		draw_rect(rect,MINT,false,1)
 	if states.size()>rows_visible():
 		var unit=(size.y-HEADER-RULER-6)/states.size()
-		fill(size.x-6,HEADER+RULER+first*unit,4,rows_visible()*unit,Color("64758d"))
+		fill(size.x-6,HEADER+RULER+first*unit,4,rows_visible()*unit,Color("5b5b61"))
 	if zoom>1.0:
 		var unit=(size.x-hsplit)/e.LAST
 		fill(hsplit+origin*unit,size.y-5,span()*unit,4,BLUE)
@@ -329,7 +346,6 @@ func press(event):
 	focused=true
 	start=event.position
 	endpoint=start
-	base_height=e.timeline_height
 	if start.y<6:
 		action="resize"
 		return
@@ -395,8 +411,8 @@ func motion(event):
 	endpoint=event.position
 	match action:
 		"resize":
-			e.timeline_height=clampi(e.timeline_height-roundi(event.relative.y),194,int(e.size.y)-428)
-			e.layout(false)
+			e.timeline_pref=clampi(e.timeline_height-roundi(endpoint.y-start.y),156,int(e.size.y)-328)
+			e.layout(e.auto_fit)
 			e.queue_redraw()
 		"pan":
 			origin=clampf(base_time-(endpoint.x-start.x)/spacing(),0,e.LAST-span())

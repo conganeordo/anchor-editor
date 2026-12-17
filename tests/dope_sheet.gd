@@ -59,7 +59,8 @@ func run():
 	expect(is_equal_approx(sheet.zoom,2.0) and absf(sheet.time_at(sheet.px(editor.frame))-anchor)<0.01,"zoom around cursor")
 	await click(ruler(23))
 	expect(editor.frame==23,"seek at zoom")
+	var height=editor.timeline_height
 	await drag(sheet.position+Vector2(420,2),sheet.position+Vector2(420,-42))
-	expect(editor.timeline_height>290,"resize timeline")
+	expect(editor.timeline_height>=height+40,"resize timeline")
 	if failures.is_empty(): print("PASS key selection, collision, transfer, undo, zoom and timeline resize")
 	quit(0 if failures.is_empty() else 1)

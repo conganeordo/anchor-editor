@@ -1,8 +1,7 @@
 extends "res://tests/workflow.gd"
 
 func select_command(index,values):
-	var pos=Vector2(776 if index<2 else 658,24)
-	await click(editor.timeline.position+pos)
+	await click(editor.timeline.button_center("plus" if index<2 else "clip"))
 	var menu=editor.get_node_or_null("ClipMenu")
 	if not menu:
 		expect(false,"open menu")

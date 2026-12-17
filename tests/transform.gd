@@ -4,7 +4,7 @@ func run():
 	editor=load("res://main.tscn").instantiate()
 	root.add_child(editor)
 	await settle()
-	await click(Vector2(250,28))
+	await click(editor.chrome.buttons.new.box.get_center())
 	var image=Image.create(160,80,false,Image.FORMAT_RGBA8)
 	image.fill(Color("42d6bc"))
 	image.fill_rect(Rect2i(108,8,40,32),Color("e87715"))
@@ -18,7 +18,7 @@ func run():
 	var l=editor.r.layers[0]
 	var before=editor.r.warp(l,l.size*0.5)
 	expect(before.distance_to(Vector2(46,23))<0.03,"static placement")
-	await click(Vector2(editor.timeline_x(24),editor.timeline.position.y+60))
+	await click(Vector2(editor.timeline_x(24),editor.timeline.position.y+editor.timeline.HEADER+10))
 	await drag(design(246,223),design(288,110))
 	if editor.r.points.size()!=1:
 		print("FAIL missing automatic pivot")

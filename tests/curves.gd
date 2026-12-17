@@ -21,7 +21,7 @@ func run():
 		quit(1)
 		return
 	var before=editor.r.keys.duplicate(true)
-	await click(sheet.position+Vector2(943,22))
+	await click(sheet.button_center("curve"))
 	var graph=editor.find_child("CurveGraph",true,false)
 	if not graph:
 		print("FAIL graph not found")

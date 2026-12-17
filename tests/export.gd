@@ -21,7 +21,7 @@ func run():
 		return
 	phase="output settings"
 	var initial=Settings.get_for(editor.r)
-	await click(Vector2(editor.size.x-290,24))
+	await click(editor.chrome.buttons.settings.box.get_center())
 	var dialog=get_settings()
 	if not dialog:
 		print("FAIL no export panel")
