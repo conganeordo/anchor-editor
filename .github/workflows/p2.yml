@@ -20,6 +20,10 @@ jobs:
           path: anchor-rust
       - uses: actions/checkout@v4
         with:
+          repository: ${{ github.repository_owner }}/anchor-python
+          path: anchor-python
+      - uses: actions/checkout@v4
+        with:
           repository: ${{ github.repository_owner }}/anchor-orbit
           path: anchor-orbit
       - uses: actions/checkout@v4
@@ -36,7 +40,7 @@ jobs:
           echo "ANCHOR_EDITOR=$PWD/anchor-editor" >> "$GITHUB_ENV"
           echo "ANCHOR_CLI=$PWD/anchor-rust/target/release/anchor-runtime" >> "$GITHUB_ENV"
           python3 -m venv .venv
-          .venv/bin/pip install ./anchor-rust/python jsonschema
+          .venv/bin/pip install ./anchor-python jsonschema
           mkdir -p anchor-editor/addons anchor-editor/.local
           cp -r anchor-godot/addons/anchor anchor-editor/addons/
       - name: Rust and Godot compatibility

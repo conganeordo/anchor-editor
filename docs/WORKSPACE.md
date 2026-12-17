@@ -8,6 +8,9 @@
 | anchor-godot | 共享数据模型、求解器、渲染与 Godot 播放器 |
 | anchor-rust | Rust 库、命令行与测试 |
 | anchor-spec | 文件格式、JSON Schema、效果接口 |
+| anchor-orbit | 横版游戏、角色工程与运行时回归 |
+| anchor-python | Python SDK、打包配置和程序化动画示例 |
+| anchor-skills | Agent Skill、命令参考和工作流示例 |
 
 ## 从 GitHub 获取
 
@@ -18,6 +21,9 @@ git clone https://github.com/OWNER/anchor-editor.git
 git clone https://github.com/OWNER/anchor-godot.git
 git clone https://github.com/OWNER/anchor-rust.git
 git clone https://github.com/OWNER/anchor-spec.git
+git clone https://github.com/OWNER/anchor-orbit.git
+git clone https://github.com/OWNER/anchor-python.git
+git clone https://github.com/OWNER/anchor-skills.git
 ```
 
 ## 日常开发
@@ -32,7 +38,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/sync-runtime.ps1
 
 ## 首次发布
 
-先在 GitHub 创建四个同名空仓库。不要在 GitHub 自动初始化 README 或许可证。每个仓库单独查看 `git status`、提交记录和准备发布的内容。以下以编辑器为例，其余三个替换目录名与远端仓库名。若已经从 GitHub 克隆，跳过添加 origin。
+先在 GitHub 创建七个同名空仓库。不要在 GitHub 自动初始化 README 或许可证。每个仓库单独查看 `git status`、提交记录和准备发布的内容。以下以编辑器为例，其余六个替换目录名与远端仓库名。若已经从 GitHub 克隆，跳过添加 origin。
 
 ```sh
 cd anchor-editor

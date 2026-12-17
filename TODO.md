@@ -64,7 +64,7 @@
 
 ## P2 · 按实际项目需求扩展
 
-入口见 [命令参考](skills/anchor/commands.md) 和 [编辑器命令与验收](docs/P2.md)。MCP 和 Lua 保持按需评估。
+入口见 `anchor-skills/skills/anchor/commands.md` 和 [编辑器命令与验收](docs/P2.md)。MCP 和 Lua 保持按需评估。
 
 ### 07 · 让 Agent 能检查、修改和验证动画
 
@@ -103,7 +103,7 @@
 
 **MCP 暂缓**　出现明确依赖 MCP 的客户端需求时，再评估基于同一套操作接口提供适配器。
 
-**验收记录**　[Skill](skills/anchor/SKILL.md) 和 [命令参考](skills/anchor/commands.md)。PowerShell 7 执行 [纯 CLI 挥手](tests/automation/wave.ps1)，独立安装 SDK 后运行 [四组集成测试](tests/automation/pipeline.py)。覆盖实时撤销、源文件保护、错误下标、过期版本、图形预览、增量与全量逐文件哈希对照。SDK 示例见 anchor-rust/python/examples/procedural.py。
+**验收记录**　`anchor-skills/skills/anchor/SKILL.md` 和 `anchor-skills/skills/anchor/commands.md`。PowerShell 7 执行 [纯 CLI 挥手](tests/automation/wave.ps1)，独立安装 SDK 后运行 [四组集成测试](tests/automation/pipeline.py)。覆盖实时撤销、源文件保护、错误下标、过期版本、图形预览、增量与全量逐文件哈希对照。SDK 示例见 `anchor-python/examples/procedural.py`。
 
 **调研依据**
 
