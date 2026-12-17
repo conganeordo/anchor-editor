@@ -1,5 +1,6 @@
 extends RefCounted
 ## Clip edits include the separate tracks held by every layer and pin.
+const Document=preload("res://addons/anchor/core/document.gd")
 const Motion=preload("res://addons/anchor/core/motion.gd")
 const Render=preload("res://addons/anchor/rendering/render_settings.gd")
 
@@ -94,3 +95,69 @@ static func apply(r,change):
 	if clip.has("render"): clip.render=change.render
 	clip.length=change.length
 	clip.fps=change.fps
+
+# Keep the source clip's evaluated layer values on independent tracks.
+static func derive(r,title):
+	if not name_error(r,title).is_empty(): return false
+	var base=r.clips[r.current]
+	r.ensure_rest()
+	var item=Motion.clip(title,base.length,base.fps)
+	item.rest=r.pose()
+	r.clips[title]=item
+	for l in r.layers:
+		for prop in ["turn","magnify","opacity"]:
+			if l.has(prop) or l.has("base_"+prop):
+				var value=l.get(prop,Motion.DEFAULTS[prop])
+				if not l.has("base_"+prop): l["base_"+prop]=value
+				Motion.put(Motion.track(l,title,prop,true),0,value,"linear")
+	r.current=title
+	return true
+
+static func endpoints(r):
+	var copy=Document.decode(Document.encode(r))
+	var frames=[]
+	for t in [0,r.duration]:
+		copy.sample(t)
+		var frame=copy.pose()
+		frame.attrs=[]
+		for l in copy.layers:
+			frame.attrs.append([l.get("turn",0.0),l.get("magnify",1.0),l.get("opacity",1.0)])
+		frames.append(frame)
+	return frames
+
+static func differences(r):
+	var frames=endpoints(r)
+	var first=frames[0]
+	var last=frames[1]
+	var result=[]
+	for i in r.points.size():
+		var dist=first.p[i].distance_to(last.p[i])
+		if dist>0.01: result.append(["pin",i,"锚点 %d · %s   %.2f px"%[i+1,r.points[i].get("title",""),dist]])
+	for i in r.layers.size():
+		var prefix="图层 %d · %s   "%[i+1,r.layers[i].title]
+		if first.v[i]!=last.v[i]: result.append(["layer",i,prefix+"贴图不同"])
+		var a=first.attrs[i]
+		var b=last.attrs[i]
+		var angle=wrapf(b[0]-a[0],-180.0,180.0)
+		if absf(angle)>0.01: result.append(["layer",i,prefix+"旋转 %.2f°"%angle])
+		if absf(b[1]-a[1])>0.0001: result.append(["layer",i,prefix+"缩放不同"])
+		if absf(b[2]-a[2])>0.0001: result.append(["layer",i,prefix+"透明度不同"])
+	return result
+
+static func close_loop(r):
+	var end=r.duration
+	if not r.keys.is_empty():
+		# Copy the raw pose. Independent position tracks will solve over it once.
+		var start=r.keys[r.keys.keys().min()].duplicate(true)
+		if not r.keys.has(0): r.keys[0]=start.duplicate(true)
+		start.curve=r.keys.get(end,{}).get("curve","linear")
+		r.keys[end]=start
+	# Only existing independent tracks override the full pose.
+	for obj in r.points+r.layers:
+		var lanes=obj.get("tracks",{}).get(r.current,{})
+		for prop in lanes:
+			var track=lanes[prop]
+			if not track.is_empty():
+				var value=Motion.sample(track,0)
+				var curve=track.back().curve if track.back().t==end else ("step" if prop=="variant" else "linear")
+				Motion.put(track,end,value,curve)

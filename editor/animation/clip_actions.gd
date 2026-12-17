@@ -24,11 +24,15 @@ static func clip_menu(host,creating=false):
 	var n=titles.size()
 	menu.add_item("新建空白片段",n)
 	menu.add_item("复制当前片段",n+1)
+	menu.add_item("从当前帧派生…",n+5)
 	if not creating:
 		menu.add_item("重命名当前片段",n+2)
 		menu.add_item("等比变速…",n+3)
 		menu.add_item("删除当前片段…",n+4)
 		menu.set_item_disabled(menu.item_count-1,n==1)
+		menu.add_separator()
+		menu.add_item("检查循环首尾…",n+6)
+		menu.add_item("预览片段过渡…",n+7)
 	menu.id_pressed.connect(func(index):
 		if index<n: host.switch_clip(titles[index])
 		else: host.manage_clip.call_deferred(index-n))
@@ -41,6 +45,49 @@ static func new_clip(host):
 	host.clip_menu(true)
 
 static func manage_clip(host,index):
+	if index==5:
+		host.form("从第 %d 帧派生"%host.frame,{"片段名":host.Clips.suggested(host.r)},func(values):
+			var title=values[0].strip_edges()
+			var error=host.Clips.name_error(host.r,title)
+			if error!="":
+				host.refresh(error)
+				return
+			host.remember()
+			host.Clips.derive(host.r,title)
+			host.switch_clip(title))
+		return
+	if index==6:
+		var changes=host.Clips.differences(host.r)
+		if changes.is_empty():
+			host.refresh("首尾姿势与图层属性一致")
+			return
+		var dialog=ConfirmationDialog.new()
+		dialog.title="循环检查 · 第 0 帧与第 %d 帧"%host.r.duration
+		var detail=ItemList.new()
+		detail.tooltip_text="双击定位到对应锚点或图层"
+		for row in changes: detail.add_item(row[2])
+		detail.item_activated.connect(func(index_in_list):
+			var item=changes[index_in_list]
+			host.close_dialog(dialog)
+			if item[0]=="pin": host.focus_point(item[1])
+			else: host.select(item[1]))
+		detail.custom_minimum_size=Vector2(400,230)
+		dialog.add_child(detail)
+		dialog.ok_button_text="把首帧同步到末帧"
+		dialog.cancel_button_text="关闭"
+		host.add_child(dialog)
+		host.dialog_open=true
+		dialog.canceled.connect(host.close_dialog.bind(dialog))
+		dialog.confirmed.connect(func():
+			host.close_dialog(dialog)
+			host.remember()
+			host.Clips.close_loop(host.r)
+			host.seek(host.frame))
+		dialog.popup_centered()
+		return
+	if index==7:
+		preload("res://editor/animation/transition_preview.gd").open(host)
+		return
 	if index==3:
 		host.clip_settings(true)
 		return
