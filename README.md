@@ -4,11 +4,11 @@
 
 Anchor 用共享锚点连接图层。一张图可以只绕一个点转，也可以通过多个点在内部弯曲。编辑器、文件格式和两个播放器的源码都在这里。原有标签保留，当前改动未另发版本。
 
-[验收记录](QA.md) · [版本历史](CHANGELOG.md) · [文件格式](FORMAT.md) · [效果接口](EFFECTS.md) · [运行时](RUNTIME.md)
+[开发 TODO](TODO.md) · [仓库结构与检出](docs/WORKSPACE.md) · [验收记录](docs/QA.md) · [版本历史](docs/CHANGELOG.md) · [文件格式](packages/spec/FORMAT.md) · [效果接口](packages/spec/EFFECTS.md) · [运行时](docs/RUNTIME.md)
 
 ## 先试抬脚和换鞋
 
-Windows 便携包完整解压后运行 **Steps.cmd**。按空格播放或暂停，用片段菜单切换左右脚。选左鞋，在左脚片段的位置轨道点第 24 帧，拖动脚踝观察膝盖和固定的上身。Ctrl+Z 撤销。源码版先运行 verify.ps1 生成示例。
+Windows 便携包完整解压后运行 **examples/Steps.cmd**。按空格播放或暂停，用片段菜单切换左右脚。选左鞋，在左脚片段的位置轨道点第 24 帧，拖动脚踝观察膝盖和固定的上身。Ctrl+Z 撤销。源码版先运行 scripts/verify.ps1 生成示例。
 
 ## 工作区
 
@@ -19,9 +19,9 @@ Windows 便携包完整解压后运行 **Steps.cmd**。按空格播放或暂停�
 
 ## 先试工作灯
 
-Windows 便携包请完整解压到可写目录。打开 **Lamp.cmd** 加载工作灯的副本，按空格播放两秒循环。第 24 帧灯罩换色，支架折叠，电线弯曲。第一次保存会让你选自己的文件名。原始 PNG 在 `samples/parts`，动作包在 `samples/lamp.motion.json`。
+Windows 便携包请完整解压到可写目录。打开 **examples/Lamp.cmd** 加载工作灯的副本，按空格播放两秒循环。第 24 帧灯罩换色，支架折叠，电线弯曲。第一次保存会让你选自己的文件名。原始 PNG 在 `samples/parts`，动作包在 `samples/lamp.motion.json`。
 
-打开 **Anchor.cmd** 使用内置角色，或者把自己的工程拖到该脚本上。源码检出后也能启动，脚本依次寻找随包引擎、GODOT 环境变量、本机 D 盘路径和 PATH 中的 godot.exe。也可用 Godot 4.8 导入 project.godot 按 F5。源码下的工作灯由 verify.ps1 生成。
+打开 **Anchor.cmd** 使用内置角色，或者把自己的工程拖到该脚本上。源码检出后也能启动，脚本依次寻找随包引擎、GODOT 环境变量、本机 D 盘路径和 PATH 中的 godot.exe。也可用 Godot 4.8 导入 project.godot 按 F5。源码下的工作灯由 scripts/verify.ps1 生成。
 
 ## 让身体带动脚，而脚不会拉走身体
 
@@ -66,16 +66,18 @@ Ctrl+Z / Y 撤销与重做，Ctrl+O 打开，Ctrl+S 保存，Ctrl+Shift+S 另存
 在顶栏选择 PNG、GIF、WebP、MP4 或 MOTION。导出设置可保存取景、分辨率与帧范围。终点不重复输出。取消后已生成的 PNG 可能保留在单独的导出目录内。MOTION 保留角色空间坐标，仅裁切时间。
 
 - 基本编辑、PNG 序列和 MOTION 可使用随包引擎。GIF、WebP 和 MP4 编码另需 PATH 上的 FFmpeg。MP4 不支持透明，宽高须为偶数。可导入 MP3 试听并选择随 MP4 输出，Shift+Delete 移除音频。
-- PSD 是可选导入功能。使用 uv 运行 setup-psd.ps1 安装依赖。可读取像素层、偏移、组名、顺序、可见性和透明度，特殊混合、图层蒙版、文本和调整层可能与原图不同。
+- PSD 是可选导入功能。使用 uv 运行 scripts/setup-psd.ps1 安装依赖。可读取像素层、偏移、组名、顺序、可见性和透明度，特殊混合、图层蒙版、文本和调整层可能与原图不同。
 - 工程包含完整图片和参考音频。大文件会消耗内存，请使用可信素材。插件由宿主注册，尚无 WASM 沙箱。只在这台 Windows 机器上完成了整体图形验证。
 
 ## 从源码验证
 
+Git 检出后先初始化子模块，详见[工作区说明](docs/WORKSPACE.md)。源码 ZIP 已包含锁定的三个组件。
+
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File test.ps1
-powershell -NoProfile -ExecutionPolicy Bypass -File setup-psd.ps1
-powershell -NoProfile -ExecutionPolicy Bypass -File verify.ps1
-powershell -NoProfile -ExecutionPolicy Bypass -File package.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup-psd.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/verify.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package.ps1
 ```
 
-基础测试需要 Godot。完整验证还要安装 uv、Rust/Cargo、FFmpeg 与 ffprobe，并允许打开图形窗口。本地测试数据和恢复记录隔离在 .local 下。打包脚本要求干净的 main 分支，可用 -Engine 指定 Godot Windows 主程序，用 -Directory 指定未使用的输出目录。源码包和便携包的组成见 [QA.md](QA.md)。
+基础测试需要 Godot。完整验证还要安装 uv、Rust/Cargo、FFmpeg 与 ffprobe，并允许打开图形窗口。本地测试数据和恢复记录隔离在 .local 下。打包脚本要求干净的 main 分支，可用 -Engine 指定 Godot Windows 主程序，用 -Directory 指定未使用的输出目录。源码包和便携包的组成见 [QA.md](docs/QA.md)。

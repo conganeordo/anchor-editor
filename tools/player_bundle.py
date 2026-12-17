@@ -12,10 +12,10 @@ def install(source: Path, dest: Path, data: Path):
     for dirname in ("addons/anchor", "samples"):
         (dest / dirname).mkdir(parents=True, exist_ok=True)
     for name in SCRIPTS:
-        copy2(source / f"{name}.gd", dest / "addons/anchor")
+        copy2(source / "addons/anchor" / f"{name}.gd", dest / "addons/anchor")
     for name in ("lamp.anchor.json", "lamp.motion.json"):
         copy2(data / name, dest / "samples")
-    for name in ("LICENSE", "RUNTIME.md"):
+    for name in ("LICENSE", "docs/RUNTIME.md"):
         copy2(source / name, dest)
     for name in ("view.gd", "view.tscn", "project.godot"):
         copy2(source / "examples/player" / name, dest)

@@ -9,7 +9,7 @@ from jsonschema import Draft202012Validator
 root = Path(__file__).resolve().parents[1]
 validators = {}
 for kind in ("project", "motion"):
-    schema = json.loads((root / "spec" / f"{kind}.schema.json").read_text(encoding="utf-8"))
+    schema = json.loads((root / "packages/spec/schemas" / f"{kind}.schema.json").read_text(encoding="utf-8"))
     Draft202012Validator.check_schema(schema)
     validators[kind] = Draft202012Validator(schema)
 

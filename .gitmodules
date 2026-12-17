@@ -1,0 +1,9 @@
+[submodule "anchor-godot"]
+	path = addons/anchor
+	url = ../anchor-godot.git
+[submodule "anchor-rust"]
+	path = packages/rust
+	url = ../anchor-rust.git
+[submodule "anchor-spec"]
+	path = packages/spec
+	url = ../anchor-spec.git

@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import io
 import os
 from pathlib import Path
 import shutil
@@ -15,6 +16,8 @@ import player_bundle
 ROOT = Path(__file__).resolve().parents[1]
 LOCAL = ROOT / ".local"
 WORK = LOCAL / "workflow"
+MANIFEST = "packages/rust/Cargo.toml"
+COMPONENTS = ("addons/anchor", "packages/rust", "packages/spec")
 
 
 def output(*args):
@@ -40,7 +43,7 @@ def archive(folder, path):
 def licenses(dir_, engine):
     dir_.mkdir()
     run(engine, "--headless", "--path", ROOT, "--script", "res://tools/notices.gd", "--", dir_ / "godot.txt")
-    metadata = json.loads(output("cargo", "metadata", "--locked", "--offline", "--format-version", "1"))
+    metadata = json.loads(output("cargo", "metadata", "--manifest-path", MANIFEST, "--locked", "--offline", "--format-version", "1"))
     with (dir_ / "crates.txt").open("w", encoding="utf-8") as out:
         for package in metadata["packages"]:
             name = package["name"]
@@ -70,7 +73,7 @@ def smoke(archive_path):
         project = app / "samples/lamp.anchor.json"
         result = subprocess.run(
             [engine, "--headless", "--path", app, "--quit-after", "350",
-             "--script", "res://tests/portable.gd", "--", "--template", project],
+             "--script", "res://tests/integration/portable.gd", "--", "--template", project],
             cwd=app, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             timeout=45, encoding="utf-8", errors="replace"
         )
@@ -106,12 +109,28 @@ def build(engine, out, report):
     app = out / "Anchor"
     with zipfile.ZipFile(src) as z:
         z.extractall(out)
+    # Git archive omits gitlink contents. Export each exact pinned revision,
+    # never a working directory (which may contain caches or credentials).
+    for component in COMPONENTS:
+        pin = output("git", "rev-parse", f"{rev}:{component}")
+        if output("git", "-C", component, "rev-parse", "HEAD") != pin:
+            raise RuntimeError(f"initialize pinned submodule {component}")
+        data = subprocess.check_output(
+            ["git", "-C", component, "archive", "--format=zip", pin], cwd=ROOT)
+        with zipfile.ZipFile(io.BytesIO(data)) as part:
+            part.extractall(app / component)
+        name = "godot" if component == "addons/anchor" else Path(component).name
+        bundle = out / f"Anchor-{name}.bundle"
+        run("git", "-C", component, "bundle", "create", bundle, "HEAD")
+        run("git", "-C", component, "bundle", "verify", bundle)
+    archive(app, src.with_suffix(".full.zip"))
+    src.with_suffix(".full.zip").replace(src)
     (app / "runtime").mkdir()
     shutil.copy2(engine, app / "runtime/Godot.exe")
     (app / "runtime/.gdignore").touch()
     licenses(app / "notices", engine)
-    run("cargo", "build", "--release", "--locked", "--offline")
-    cargo = json.loads(output("cargo", "metadata", "--no-deps", "--format-version", "1"))
+    run("cargo", "build", "--manifest-path", MANIFEST, "--release", "--locked", "--offline")
+    cargo = json.loads(output("cargo", "metadata", "--manifest-path", MANIFEST, "--no-deps", "--format-version", "1"))
     rust = Path(cargo["target_directory"]) / "release/anchor-runtime.exe"
     shutil.copy2(rust, app / rust.name)
     samples = app / "samples"

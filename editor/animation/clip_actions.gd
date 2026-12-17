@@ -1,0 +1,115 @@
+extends RefCounted
+
+static func switch_clip(host,title,t=0):
+	host.playing=false
+	host.guide.stop()
+	host.guide_id=""
+	host.r.current=title
+	host.timeline.reset()
+	host.channel="pose"
+	host.animating=true
+	host.seek(t)
+
+static func clip_menu(host,creating=false):
+	host.playing=false
+	var menu=PopupMenu.new()
+	menu.name="ClipMenu"
+	host.add_child(menu)
+	var titles=host.r.clips.keys()
+	if not creating:
+		for i in titles.size():
+			menu.add_radio_check_item(titles[i],i)
+			menu.set_item_checked(i,titles[i]==host.r.current)
+		menu.add_separator()
+	var n=titles.size()
+	menu.add_item("新建空白片段",n)
+	menu.add_item("复制当前片段",n+1)
+	if not creating:
+		menu.add_item("重命名当前片段",n+2)
+		menu.add_item("等比变速…",n+3)
+		menu.add_item("删除当前片段…",n+4)
+		menu.set_item_disabled(menu.item_count-1,n==1)
+	menu.id_pressed.connect(func(index):
+		if index<n: host.switch_clip(titles[index])
+		else: host.manage_clip.call_deferred(index-n))
+	menu.popup_hide.connect(menu.queue_free)
+	var loc=host.get_screen_transform()*Vector2(407 if creating else 284,host.size.y-host.timeline_height+34)
+	menu.position=Vector2i(loc)
+	menu.popup()
+
+static func new_clip(host):
+	host.clip_menu(true)
+
+static func manage_clip(host,index):
+	if index==3:
+		host.clip_settings(true)
+		return
+	if index==4:
+		if host.r.clips.size()<2: return
+		var d=ConfirmationDialog.new()
+		d.title="删除片段"
+		d.dialog_text="删除「"+host.r.current+"」及其所有关键帧、事件和参考音频？"
+		d.ok_button_text="删除"
+		d.cancel_button_text="取消"
+		host.dialog_open=true
+		host.add_child(d)
+		d.canceled.connect(host.close_dialog.bind(d))
+		d.confirmed.connect(func():
+			host.close_dialog(d)
+			host.remember()
+			host.Clips.remove(host.r)
+			host.switch_clip(host.r.current)
+			host.refresh("已删除片段，可用 Ctrl+Z 撤销"))
+		d.popup_centered()
+		return
+	var initial=host.r.current if index==2 else host.Clips.suggested(host.r)
+	host.form(["从基础姿势新建片段","复制当前片段","重命名片段"][index],{"片段名":initial},func(v):
+		var title=v[0].strip_edges()
+		if index==2 and title==host.r.current: return
+		var error=host.Clips.name_error(host.r,title)
+		if error!="":
+			host.refresh(error)
+			return
+		host.remember()
+		if index==2: host.Clips.rename(host.r,title)
+		else: host.Clips.create(host.r,title,index==1)
+		host.switch_clip(title,host.frame if index==2 else 0)
+		host.refresh("当前片段 · "+title))
+
+static func next_clip(host):
+	var titles=host.r.clips.keys()
+	host.switch_clip(titles[(titles.find(host.r.current)+1)%titles.size()])
+
+static func clip_settings(host,scale_keys=false):
+	var title="等比缩放关键帧与事件" if scale_keys else "修改时长 · 保持关键帧位置"
+	if host.r.clips[host.r.current].has("guide"): title+="（音频保持原速）"
+	host.form(title,{"结束帧":host.LAST,"帧率":host.r.fps},func(v):
+		if not v.all(func(t):return t.is_valid_int()):
+			host.refresh("帧数和帧率必须为整数")
+			return
+		host.retime(v[0].to_int(),v[1].to_int(),scale_keys))
+
+static func retime(host,length,fps,scale_keys):
+	if host.r.duration==length and host.r.fps==fps: return
+	var change=host.Clips.plan(host.r,length,fps,scale_keys)
+	if change.has("error"):
+		host.refresh(change.error)
+		return
+	var next=host.frame*length/float(host.r.duration) if scale_keys else host.frame
+	host.remember()
+	host.Clips.apply(host.r,change)
+	host.switch_clip(host.r.current,next)
+	host.refresh("已等比调整片段和导出范围" if scale_keys else "已调整时长与帧率")
+
+static func add_event(host):
+	var events=host.r.clips[host.r.current].events
+	var time=int(round(host.frame))
+	var title=""
+	for ev in events:
+		if ev.t==time: title=ev.name
+	host.form("事件 · 第 %d 帧"%time,{"名称（留空删除）":title},func(v):
+		host.remember()
+		for ev in events.duplicate():
+			if ev.t==time: events.erase(ev)
+		if not v[0].is_empty(): events.append({"t":time,"name":v[0]})
+		host.refresh())
