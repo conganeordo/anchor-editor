@@ -95,6 +95,10 @@ func _ready():
 	refresh()
 	if not session.recovery_entries().is_empty() and "--capture" not in OS.get_cmdline_user_args(): refresh("有自动保存的工程，按 F1 可恢复")
 	startup_file(OS.get_cmdline_user_args())
+	if "--ipc" in OS.get_cmdline_user_args():
+		var bridge=preload("res://editor/automation/session.gd").new()
+		bridge.start(self,OS.get_cmdline_user_args())
+		if not bridge.is_inside_tree(): bridge.free()
 	if "--compare" in OS.get_cmdline_user_args(): call_deferred("compare")
 	if "--test" in OS.get_cmdline_user_args(): call_deferred("test")
 	if "--capture" in OS.get_cmdline_user_args(): call_deferred("capture")
