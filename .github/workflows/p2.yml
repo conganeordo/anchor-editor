@@ -1,0 +1,73 @@
+name: Anchor integration
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: anchor-editor
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/anchor-godot
+          path: anchor-godot
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/anchor-rust
+          path: anchor-rust
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/anchor-orbit
+          path: anchor-orbit
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/anchor-spec
+          path: anchor-spec
+      - name: Set up Godot and SDK
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth libgl1-mesa-dri
+          curl -fL --retry 3 -o engine.zip https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip
+          unzip -q engine.zip
+          echo "GODOT=$PWD/Godot_v4.8-stable_linux.x86_64" >> "$GITHUB_ENV"
+          echo "ANCHOR_EDITOR=$PWD/anchor-editor" >> "$GITHUB_ENV"
+          echo "ANCHOR_CLI=$PWD/anchor-rust/target/release/anchor-runtime" >> "$GITHUB_ENV"
+          python3 -m venv .venv
+          .venv/bin/pip install ./anchor-rust/python jsonschema
+          mkdir -p anchor-editor/addons anchor-editor/.local
+          cp -r anchor-godot/addons/anchor anchor-editor/addons/
+      - name: Rust and Godot compatibility
+        run: |
+          cd anchor-rust
+          cargo test --locked --release
+          cargo build --locked --release
+          cd ../anchor-editor
+          "$GODOT" --headless --path . --import
+          "$GODOT" --headless --path . --quit-after 300 --script res://tests/editor/author.gd 2>&1 | tee author.log
+          grep -q '^PASS control' author.log
+          ! grep -q 'ERROR:' author.log || exit 1
+          "$GODOT" --headless --path . --script res://tests/integration/parity.gd
+          ../.venv/bin/python - <<'PY'
+          from pathlib import Path
+          import json, jsonschema
+          for path in Path(".local/parity").glob("*.json"):
+              kind = "motion" if path.name.endswith(".motion.json") else "project"
+              schema = Path("../anchor-spec/schemas") / (kind + ".schema.json")
+              jsonschema.validate(json.loads(path.read_bytes()), json.loads(schema.read_bytes()))
+          PY
+          for mode in 0 1 2; do
+            for clip in network fold; do
+              cargo run --manifest-path ../anchor-rust/Cargo.toml --locked --release --example compare -- ".local/parity/$mode.anchor.json" ".local/parity/$mode-$clip.motion.json"
+            done
+          done
+          cd ../anchor-orbit
+          "$GODOT" --headless --path . --script res://tests/overlays.gd -- "$PWD/samples.json"
+          cargo run --manifest-path ../anchor-rust/Cargo.toml --locked --release --example compare_overlays -- art/Orbit.anchor.json samples.json
+          "$GODOT" --headless --path . --script res://tests/tree.gd
+      - name: Graphical editing and incremental exports
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: xvfb-run -a .venv/bin/python anchor-editor/tests/automation/pipeline.py
