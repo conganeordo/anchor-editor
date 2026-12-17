@@ -2,10 +2,8 @@ param([string]$Godot = $env:GODOT)
 $ErrorActionPreference = 'Stop'
 $env:PYTHONUTF8 = '1'
 Set-Location (Split-Path -Parent $PSScriptRoot)
-if (!$Godot) {
-    $Godot = 'D:\godotengine\4\8\godot_v4.8-stable_win64\Godot_v4.8-stable_win64_console.exe'
-    if (!(Test-Path $Godot)) { $Godot = 'godot' }
-}
+. "$PSScriptRoot/godot.ps1"
+$Godot = Resolve-AnchorGodot $Godot -Console
 $env:APPDATA = "$PWD\.local"
 $Python = ".local/psd/Scripts/python.exe"
 if (!(Test-Path $Python)) { throw 'Run setup-psd.ps1 first.' }
@@ -15,9 +13,9 @@ function Confirm-AnchorResult {
 & ffmpeg -loglevel error -y -f lavfi -i "sine=frequency=440:duration=1" .local/guide.mp3
 Confirm-AnchorResult
 & "$PSScriptRoot/test.ps1" -Godot $Godot
-& cargo test --manifest-path packages/rust/Cargo.toml --quiet --release --locked
+& cargo test --manifest-path ../anchor-rust/Cargo.toml --quiet --release --locked
 Confirm-AnchorResult
-& cargo run --manifest-path packages/rust/Cargo.toml --quiet --release --locked -- .local/demo.motion.json .local/rust.png 24
+& cargo run --manifest-path ../anchor-rust/Cargo.toml --quiet --release --locked -- .local/demo.motion.json .local/rust.png 24
 Confirm-AnchorResult
 & $Godot --audio-driver Dummy --path . -- --compare
 Confirm-AnchorResult
@@ -58,7 +56,7 @@ if ($LASTEXITCODE -or ($fixtures -match 'ERROR:|^FAIL ') -or !($fixtures -match 
 & $Python tools/validate.py
 Confirm-AnchorResult
 function Compare-AnchorClip($Source, $Motion) {
-    & cargo run --manifest-path packages/rust/Cargo.toml --quiet --release --locked --example compare -- $Source $Motion
+    & cargo run --manifest-path ../anchor-rust/Cargo.toml --quiet --release --locked --example compare -- $Source $Motion
     Confirm-AnchorResult
 }
 Compare-AnchorClip .local/demo.anchor.json .local/demo.motion.json

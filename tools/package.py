@@ -16,8 +16,8 @@ import player_bundle
 ROOT = Path(__file__).resolve().parents[1]
 LOCAL = ROOT / ".local"
 WORK = LOCAL / "workflow"
-MANIFEST = "packages/rust/Cargo.toml"
-COMPONENTS = ("addons/anchor", "packages/rust", "packages/spec")
+MANIFEST = ROOT.parent / "anchor-rust/Cargo.toml"
+COMPONENTS = ("anchor-godot", "anchor-rust", "anchor-spec")
 
 
 def output(*args):
@@ -43,7 +43,7 @@ def archive(folder, path):
 def licenses(dir_, engine):
     dir_.mkdir()
     run(engine, "--headless", "--path", ROOT, "--script", "res://tools/notices.gd", "--", dir_ / "godot.txt")
-    metadata = json.loads(output("cargo", "metadata", "--manifest-path", MANIFEST, "--locked", "--offline", "--format-version", "1"))
+    metadata = json.loads(output("cargo", "metadata", "--manifest-path", MANIFEST, "--locked", "--format-version", "1"))
     with (dir_ / "crates.txt").open("w", encoding="utf-8") as out:
         for package in metadata["packages"]:
             name = package["name"]
@@ -98,38 +98,34 @@ def smoke(archive_path):
 
 
 def build(engine, out, report):
-    if output("git", "status", "--porcelain"):
-        raise RuntimeError("commit local edits before packaging")
-    rev = output("git", "rev-parse", "HEAD")
-    if output("git", "rev-parse", "main") != rev:
-        raise RuntimeError("checkout main to include this revision in the Git bundle")
+    # Optional release job. Publishing a repository never requires this step.
+    projects = [ROOT, *(ROOT.parent / name for name in COMPONENTS)]
+    revisions = {}
+    for repo in projects:
+        if output("git", "-C", repo, "status", "--porcelain"):
+            raise RuntimeError(f"commit edits in {repo.name} before packaging")
+        revisions[repo.name] = output("git", "-C", repo, "rev-parse", "HEAD")
     out.mkdir(parents=True, exist_ok=False)
-    src = out / "Anchor-source.zip"
-    run("git", "archive", "--format=zip", "--prefix=Anchor/", "-o", src, rev)
     app = out / "Anchor"
-    with zipfile.ZipFile(src) as z:
-        z.extractall(out)
-    # Git archive omits gitlink contents. Export each exact pinned revision,
-    # never a working directory (which may contain caches or credentials).
-    for component in COMPONENTS:
-        pin = output("git", "rev-parse", f"{rev}:{component}")
-        if output("git", "-C", component, "rev-parse", "HEAD") != pin:
-            raise RuntimeError(f"initialize pinned submodule {component}")
-        data = subprocess.check_output(
-            ["git", "-C", component, "archive", "--format=zip", pin], cwd=ROOT)
-        with zipfile.ZipFile(io.BytesIO(data)) as part:
-            part.extractall(app / component)
-        name = "godot" if component == "addons/anchor" else Path(component).name
-        bundle = out / f"Anchor-{name}.bundle"
-        run("git", "-C", component, "bundle", "create", bundle, "HEAD")
-        run("git", "-C", component, "bundle", "verify", bundle)
-    archive(app, src.with_suffix(".full.zip"))
-    src.with_suffix(".full.zip").replace(src)
+    with zipfile.ZipFile(out / "Anchor-source.zip", "x") as source:
+        for repo in projects:
+            data = subprocess.check_output(
+                ["git", "-C", repo, "archive", "--format=zip", revisions[repo.name]])
+            with zipfile.ZipFile(io.BytesIO(data)) as part:
+                for entry in part.infolist():
+                    if not entry.is_dir():
+                        source.writestr(f"{repo.name}/{entry.filename}", part.read(entry),
+                                        compress_type=zipfile.ZIP_DEFLATED)
+                if repo == ROOT:
+                    part.extractall(app)
+                elif repo.name == "anchor-godot":
+                    part.extractall(app / "addons/anchor")
+    rev = "\n".join(f"{name} {sha}" for name, sha in revisions.items())
     (app / "runtime").mkdir()
     shutil.copy2(engine, app / "runtime/Godot.exe")
     (app / "runtime/.gdignore").touch()
     licenses(app / "notices", engine)
-    run("cargo", "build", "--manifest-path", MANIFEST, "--release", "--locked", "--offline")
+    run("cargo", "build", "--manifest-path", MANIFEST, "--release", "--locked")
     cargo = json.loads(output("cargo", "metadata", "--manifest-path", MANIFEST, "--no-deps", "--format-version", "1"))
     rust = Path(cargo["target_directory"]) / "release/anchor-runtime.exe"
     shutil.copy2(rust, app / rust.name)
@@ -143,7 +139,7 @@ def build(engine, out, report):
         raise RuntimeError("unexpected sample source list")
     run(rust, samples / "lamp.anchor.json", samples / "preview.gif", "--size", "448x448")
     (app / "BUILD.txt").write_text(
-        f"Anchor preview\nCommit {rev}\nGodot {output(engine, '--version')}\n{output('rustc','--version')}\n",
+        f"Anchor preview\n{rev}\nGodot {output(engine, '--version')}\n{output('rustc','--version')}\n",
         encoding="utf-8")
     player = out / "GodotPlayer"
     player_bundle.install(app, player, samples)
@@ -151,8 +147,6 @@ def build(engine, out, report):
     dist = out / "Anchor-Windows-x64.zip"
     archive(app, dist)
     smoke(dist)
-    run("git", "bundle", "create", out / "Anchor.bundle", "main", "--tags")
-    run("git", "bundle", "verify", out / "Anchor.bundle")
     if report:
         raw = report.read_bytes()
         text = raw.decode("utf-16" if raw.startswith((b"\xff\xfe", b"\xfe\xff")) else "utf-8-sig")

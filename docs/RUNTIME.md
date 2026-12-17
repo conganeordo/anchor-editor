@@ -4,7 +4,7 @@
 
 ## Godot 4.8
 
-解压 Anchor-Godot.zip，导入 GodotPlayer/project.godot。左边播放工程，右边播放动作包。空格切换播放，R 反向，方向键逐帧，Home 归零。这个工程不依赖编辑器。可将 `addons/anchor` 整个复制到自己的项目，也可单独复制其中的 `motion_player.gd` 只播动作包。JSON 在导出游戏时要作为非资源文件一并打包。
+将 anchor-godot 的脚本和 LICENSE 复制到游戏的 `addons/anchor/`。如需独立示例，可解压选择性构建的 Anchor-Godot.zip，导入 GodotPlayer/project.godot。左边播放工程，右边播放动作包。空格切换播放，R 反向，方向键逐帧，Home 归零。这个工程不依赖编辑器。可将 `addons/anchor` 整个复制到自己的项目，也可单独复制其中的 `motion_player.gd` 只播动作包。JSON 在导出游戏时要作为非资源文件一并打包。
 
 ```gdscript
 extends Node2D
@@ -25,7 +25,7 @@ func _ready():
 
 ## Rust
 
-在便携包根目录下执行，源码环境可用 `cargo run --manifest-path packages/rust/Cargo.toml --release --locked --` 替代程序名。
+在便携包根目录下执行，源码环境可用 `cargo run --manifest-path ../anchor-rust/Cargo.toml --release --locked --` 替代程序名。
 
 ```powershell
 .\anchor-runtime.exe samples/lamp.anchor.json --list
@@ -36,7 +36,7 @@ func _ready():
 
 第三个位置参数是帧号，第四个是套装名。--clip 指定工程片段，默认使用保存时的活动片段。未知套装在未定义它的层上沿用当前贴图。CLI 默认取景中心为原点、高度 512 个单位，PNG 默认输出 1024 方图，GIF 默认 512 方图。CLI 不自动套用编辑器的导出范围或音频设置。GIF 按累计时长分配百分之一秒的帧间隔，超过 100 fps 会拒绝。
 
-将仓库作为 Cargo path 依赖，包名 `anchor-runtime`。Project::load 解析工程，Player::load 解析烘焙动作。下面的代码演示独立播放时钟。可让多个实例借用同一个只读动画。
+将 anchor-rust 仓库作为 Cargo path 依赖，包名 `anchor-runtime`。Project::load 解析工程，Player::load 解析烘焙动作。下面的代码演示独立播放时钟。可让多个实例借用同一个只读动画。
 
 ```rust
 use anchor_runtime::{Playback, Project, render_draws};

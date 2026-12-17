@@ -2,13 +2,17 @@
 
 **开发预览版**　MIT　Godot 4.8 Compatibility　Rust 播放器
 
-Anchor 用共享锚点连接图层。一张图可以只绕一个点转，也可以通过多个点在内部弯曲。编辑器、文件格式和两个播放器的源码都在这里。原有标签保留，当前改动未另发版本。
+Anchor 用共享锚点连接图层。一张图可以只绕一个点转，也可以通过多个点在内部弯曲。本仓库维护编辑器和示例。播放器与格式规范分别由 anchor-godot、anchor-rust 和 anchor-spec 维护。
 
-[开发 TODO](TODO.md) · [仓库结构与检出](docs/WORKSPACE.md) · [验收记录](docs/QA.md) · [版本历史](docs/CHANGELOG.md) · [文件格式](packages/spec/FORMAT.md) · [效果接口](packages/spec/EFFECTS.md) · [运行时](docs/RUNTIME.md)
+[开发 TODO](TODO.md) · [仓库结构与检出](docs/WORKSPACE.md) · [验收记录](docs/QA.md) · [版本历史](docs/CHANGELOG.md) · [运行时](docs/RUNTIME.md)
+
+## 从 GitHub 开始
+
+将 `anchor-editor` 和 `anchor-godot` 克隆到同一个父目录，详见[检出和发布说明](docs/WORKSPACE.md)。设置 `GODOT` 环境变量或在 PATH 中提供 godot4 或 godot。Windows 双击 **Anchor.cmd** 即可同步运行脚本并启动。未配置引擎时会弹出文件选择框，手动选择本次使用的 Godot。使用 Godot 4.8 导入 project.godot 前，先执行 `scripts/sync-runtime.ps1`。
 
 ## 先试抬脚和换鞋
 
-Windows 便携包完整解压后运行 **examples/Steps.cmd**。按空格播放或暂停，用片段菜单切换左右脚。选左鞋，在左脚片段的位置轨道点第 24 帧，拖动脚踝观察膝盖和固定的上身。Ctrl+Z 撤销。源码版先运行 scripts/verify.ps1 生成示例。
+生成示例后运行 **examples/Steps.cmd**。按空格播放或暂停，用片段菜单切换左右脚。选左鞋，在左脚片段的位置轨道点第 24 帧，拖动脚踝观察膝盖和固定的上身。Ctrl+Z 撤销。源码版先运行 scripts/verify.ps1 生成示例。
 
 ## 工作区
 
@@ -19,9 +23,9 @@ Windows 便携包完整解压后运行 **examples/Steps.cmd**。按空格播放�
 
 ## 先试工作灯
 
-Windows 便携包请完整解压到可写目录。打开 **examples/Lamp.cmd** 加载工作灯的副本，按空格播放两秒循环。第 24 帧灯罩换色，支架折叠，电线弯曲。第一次保存会让你选自己的文件名。原始 PNG 在 `samples/parts`，动作包在 `samples/lamp.motion.json`。
+打开 **examples/Lamp.cmd** 加载工作灯的副本，按空格播放两秒循环。第 24 帧灯罩换色，支架折叠，电线弯曲。第一次保存会让你选自己的文件名。原始 PNG 在 `samples/parts`，动作包在 `samples/lamp.motion.json`。
 
-打开 **Anchor.cmd** 使用内置角色，或者把自己的工程拖到该脚本上。源码检出后也能启动，脚本依次寻找随包引擎、GODOT 环境变量、本机 D 盘路径和 PATH 中的 godot.exe。也可用 Godot 4.8 导入 project.godot 按 F5。源码下的工作灯由 scripts/verify.ps1 生成。
+打开 **Anchor.cmd** 使用内置角色，或者把自己的工程拖到该脚本上。源码下的工作灯由 scripts/verify.ps1 生成。
 
 ## 让身体带动脚，而脚不会拉走身体
 
@@ -71,13 +75,12 @@ Ctrl+Z / Y 撤销与重做，Ctrl+O 打开，Ctrl+S 保存，Ctrl+Shift+S 另存
 
 ## 从源码验证
 
-Git 检出后先初始化子模块，详见[工作区说明](docs/WORKSPACE.md)。源码 ZIP 已包含锁定的三个组件。
+基础测试只需编辑器、Godot 播放器源码和引擎。完整验证还要求同级目录中有 anchor-rust 和 anchor-spec。
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup-psd.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/verify.ps1
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package.ps1
 ```
 
-基础测试需要 Godot。完整验证还要安装 uv、Rust/Cargo、FFmpeg 与 ffprobe，并允许打开图形窗口。本地测试数据和恢复记录隔离在 .local 下。打包脚本要求干净的 main 分支，可用 -Engine 指定 Godot Windows 主程序，用 -Directory 指定未使用的输出目录。源码包和便携包的组成见 [QA.md](docs/QA.md)。
+完整验证需要 uv、Rust/Cargo、FFmpeg 与 ffprobe，并允许打开图形窗口。测试使用 .local 目录。可选的 Windows 发布构建见 [QA.md](docs/QA.md)。

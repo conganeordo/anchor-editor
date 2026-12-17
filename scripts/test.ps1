@@ -1,10 +1,9 @@
 param([string]$Godot = $env:GODOT)
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path -Parent $PSScriptRoot)
-if (!$Godot) {
-    $Godot = 'D:\godotengine\4\8\godot_v4.8-stable_win64\Godot_v4.8-stable_win64_console.exe'
-    if (!(Test-Path $Godot)) { $Godot = 'godot' }
-}
+. "$PSScriptRoot/godot.ps1"
+$Godot = Resolve-AnchorGodot $Godot -Console
+& "$PSScriptRoot/sync-runtime.ps1"
 $env:APPDATA = "$PWD\.local"
 New-Item -Type Directory -Path $env:APPDATA -Force | Out-Null
 $ErrorActionPreference = 'Continue'

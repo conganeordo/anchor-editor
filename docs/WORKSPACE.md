@@ -1,27 +1,46 @@
-# Anchor 工作区
+# Anchor · GitHub 工作区
 
-[开发清单](../TODO.md) · [启动与验证](../README.md) · [运行时接入](RUNTIME.md)
+工作区是一个普通目录。每个子目录都是独立的 Git 仓库，有自己的提交、分支、远端和版本标签。
 
-| 仓库 | 工作目录 | 负责内容 |
-|---|---|---|
-| 编辑器 | 根目录 | Godot 编辑器、示例、跨仓回归和发布 |
-| anchor-godot | [addons/anchor](../addons/anchor) | 共享工程模型、求解器、变形、渲染与 Godot 播放器 |
-| anchor-rust | [packages/rust](../packages/rust) | Rust 库、命令行和独立测试 |
-| anchor-spec | [packages/spec](../packages/spec) | 文件规范、JSON Schema、效果接口 |
+| 仓库名 | 用途 |
+|---|---|
+| anchor-editor | 编辑器、示例、路线图、跨仓测试 |
+| anchor-godot | 共享数据模型、求解器、渲染与 Godot 播放器 |
+| anchor-rust | Rust 库、命令行与测试 |
+| anchor-spec | 文件格式、JSON Schema、效果接口 |
 
-主仓库记录三个子模块的提交。原有版本标签和拆分前的完整历史保留在主仓库。组件仓库保留各自文件的相关历史。
+## 从 GitHub 获取
 
-## 获取和更新
+在同一个空目录内运行。将 OWNER 换成 GitHub 用户名或组织名。只开发编辑器时，前两条克隆命令就够了。
 
-当前本地源是 D 盘根目录的 anchor 和三个同级裸仓库 anchor-godot.git、anchor-rust.git、anchor-spec.git。日常改代码直接在表中的工作目录操作。不要在裸仓库里编辑文件。
-
-在这台机器上检出到新目录时，用以下命令。仅对可信本地源临时允许 file 协议。
-
-```powershell
-git -c protocol.file.allow=always clone --recurse-submodules D:/anchor D:/anchor-copy
+```sh
+git clone https://github.com/OWNER/anchor-editor.git
+git clone https://github.com/OWNER/anchor-godot.git
+git clone https://github.com/OWNER/anchor-rust.git
+git clone https://github.com/OWNER/anchor-spec.git
 ```
 
-已有 Git 检出可在工作区根目录执行 `git -c protocol.file.allow=always submodule update --init --recursive`。子模块通常处于分离 HEAD，开发前在该组件中切换到分支。先提交组件并同步其来源，再在根仓库提交更新后的指针。用 `git submodule status` 核对版本。将来发布到同一组织时，保持三个组件与主仓同级且名称匹配 .gitmodules，先发布组件再发布主仓。
+## 日常开发
+
+进入 `anchor-editor`。Windows 下设置 GODOT 为 Godot 4.8 可执行文件，或者让 PATH 提供 godot4 或 godot。运行 Anchor.cmd 会将同级 anchor-godot 的脚本和许可同步到本机的 `addons/anchor/`。此目录由 Git 忽略，修改播放逻辑请编辑源仓库。用 Godot 编辑器打开 project.godot 前、更新播放器后，运行一次同步。
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/sync-runtime.ps1
+```
+
+其他系统也可手动将 anchor-godot 根目录的 .gd 文件和 LICENSE 复制到该目录。Rust 的独立测试可在 anchor-rust 内用 `cargo test --locked` 运行。编辑器完整验证见 [README](../README.md)。
+
+## 首次发布
+
+先在 GitHub 创建四个同名空仓库。不要在 GitHub 自动初始化 README 或许可证。每个仓库单独查看 `git status`、提交记录和准备发布的内容。以下以编辑器为例，其余三个替换目录名与远端仓库名。若已经从 GitHub 克隆，跳过添加 origin。
+
+```sh
+cd anchor-editor
+git remote add origin https://github.com/OWNER/anchor-editor.git
+git push -u origin main
+```
+
+日常只在修改过的仓库中提交并推送。跨仓改动应在各个 PR 中注明需要搭配的提交。编辑器保留拆分前的提交和标签，发布前也应检查历史中是否有不希望公开的信息。无需先生成归档。
 
 ## 找文件
 
@@ -29,7 +48,3 @@ git -c protocol.file.allow=always clone --recurse-submodules D:/anchor D:/anchor
 - `editor/rigging` 管理图层、锚点、网格、外观。`editor/animation` 管理曲线、轨道、时间轴与片段。`editor/export` 管理导出界面、烘焙和任务。
 - `tests/core` 是核心测试，`tests/editor` 是编辑交互，`tests/integration` 覆盖导出、跨运行时与便携包，`tests/performance` 是性能与长测。
 - `scripts` 提供 PowerShell 入口，`tools` 是辅助工具，`examples` 包含示例和启动器。`build` 和 `.local` 存放本机产物，不入库。
-
-## 离线分发
-
-直接使用 Anchor-source.zip 可获得展开后的四仓源码。带历史迁移需同时保存 Anchor.bundle、Anchor-godot.bundle（Godot）、Anchor-rust.bundle 和 Anchor-spec.bundle。组件包以 HEAD 为入口，主仓包以 main 为入口。Windows 便携包自带引擎，运行 Anchor.cmd 即可。
