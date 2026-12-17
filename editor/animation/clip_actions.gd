@@ -33,6 +33,7 @@ static func clip_menu(host,creating=false):
 		menu.add_separator()
 		menu.add_item("检查循环首尾…",n+6)
 		menu.add_item("预览片段过渡…",n+7)
+		menu.add_item("精简关键帧…",n+8)
 	menu.id_pressed.connect(func(index):
 		if index<n: host.switch_clip(titles[index])
 		else: host.manage_clip.call_deferred(index-n))
@@ -45,6 +46,9 @@ static func new_clip(host):
 	host.clip_menu(true)
 
 static func manage_clip(host,index):
+	if index==8:
+		preload("res://editor/animation/simplify.gd").dialog(host)
+		return
 	if index==5:
 		host.form("从第 %d 帧派生"%host.frame,{"片段名":host.Clips.suggested(host.r)},func(values):
 			var title=values[0].strip_edges()

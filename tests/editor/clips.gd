@@ -140,5 +140,22 @@ func run():
 	preview.confirmed.emit()
 	await settle()
 	expect(editor.Doc.encode(chest)==snapshot,"preview isolated")
+	phase="simplify"
+	editor.reset_doc(editor.Demo.make())
+	var current=editor.r
+	current.keys.clear()
+	for t in 11:
+		var pose=current.pose()
+		pose.p[4].x+=t
+		pose.curve="step" if t==7 else "linear"
+		current.keys[t]=pose
+	current.clips[current.current].events=[{"t":4,"name":"keep"}]
+	var track=current.Motion.track(current.layers[4],current.current,"turn",true)
+	for t in 11: current.Motion.put(track,t,t*2,"linear")
+	await select_command(8,["0.1","0.1"])
+	expect(current.keys.keys()==[0,4,7,8,10],"preserve event and both ends of step")
+	expect(current.layers[4].tracks[current.current].turn.size()==3,"linear property reduced")
+	await key(KEY_Z,true)
+	expect(current.keys.size()==11 and current.layers[4].tracks[current.current].turn.size()==11,"undo simplification")
 	if failures.is_empty(): print("PASS clip menu, track isolation, retime, name conflicts, delete and undo")
 	quit(0 if failures.is_empty() else 1)
