@@ -10,6 +10,16 @@ func _initialize():
 	var r=Demo.make()
 	var l=r.layers[1]
 	var original=r.geometry(l)
+	var core=r.native.core
+	check(core.get_class()=="AnchorCore","GDExtension instance")
+	check(core.compile_project("{")!="","malformed project")
+	check(r.geometry(l)==original,"failed load replaced valid project")
+	check(not core.set_overlays("invalid"),"invalid overlay payload")
+	var events='[{"t":0,"name":"start"},{"t":10,"name":"end"}]'
+	var tick=core.advance_clock(events,9,11,10,true)
+	check(tick.frame==1 and not tick.finished and tick.events.size()==2,"loop seam")
+	tick=core.advance_clock(events,1,-1,10,false)
+	check(tick.finished and tick.frame==0 and Array(tick.events)==["start"],"reverse stop")
 	var edited=r.geometry(l)
 	edited[0]+=Vector2.RIGHT
 	check(r.geometry(l)==original,"cached vertices leaked to caller")
@@ -25,8 +35,7 @@ func _initialize():
 	r.mode=2
 	var stretched=r.geometry(l)
 	check(stretched!=weighted,"stretch")
-	r.fits.clear()
-	r.last_mesh.clear()
+	r.native.clear()
 	check(stretched==r.geometry(l),"cold mesh")
 	var scarf=r.geometry(r.layers[0])
 	r.cursor+=7

@@ -10,7 +10,7 @@ Anchor 用共享锚点连接图层。一张图可以只绕一个点转，也可�
 
 ## 从 GitHub 开始
 
-将 `anchor-editor` 和 `anchor-godot` 克隆到同一个父目录，详见[检出和发布说明](docs/WORKSPACE.md)。设置 `GODOT` 环境变量或在 PATH 中提供 godot4 或 godot。Windows 双击 **Anchor.cmd** 即可同步运行脚本并启动。未配置引擎时会弹出文件选择框，手动选择本次使用的 Godot。使用 Godot 4.8 导入 project.godot 前，先执行 `scripts/sync-runtime.ps1`。
+安装 Rust 1.94+ 和平台链接器，将 `anchor-editor`、`anchor-godot` 和 `anchor-rust` 克隆到同一个父目录，详见[检出和发布说明](docs/WORKSPACE.md)。设置 `GODOT` 环境变量或在 PATH 中提供 godot4 或 godot。Windows 双击 **Anchor.cmd** 即可同步运行脚本并启动。未配置引擎时会弹出文件选择框，手动选择本次使用的 Godot。使用 Godot 4.8 导入 project.godot 前，先执行 `scripts/sync-runtime.ps1`。
 
 ## 通用样例
 

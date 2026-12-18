@@ -42,6 +42,7 @@ jobs:
           python3 -m venv .venv
           .venv/bin/pip install ./anchor-python jsonschema
           mkdir -p anchor-editor/addons anchor-editor/.local
+          pwsh -File anchor-godot/scripts/build-native.ps1 -Project anchor-orbit
           cp -r anchor-godot/addons/anchor anchor-editor/addons/
       - name: Rust and Godot compatibility
         run: |

@@ -14,10 +14,11 @@ static func header(r):
 
 static func sample(r,t):
 	r.sample(t)
+	if not r.native.prepare(r): return []
 	var frame=[]
 	for l in r.layers:
 		if not l.visible: continue
-		var vertices=r.geometry(l)
+		var vertices=r.geometry(l,true)
 		var bytes=vertices.to_byte_array()
 		# Double-precision builds must still write the AVM1 float32 format.
 		if bytes.size()!=vertices.size()*8:

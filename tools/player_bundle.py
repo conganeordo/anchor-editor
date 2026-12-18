@@ -7,7 +7,12 @@ def install(source: Path, dest: Path, data: Path):
     for dirname in ("addons/anchor", "samples"):
         (dest / dirname).mkdir(parents=True, exist_ok=True)
     runtime = source / "addons/anchor"
-    for script in runtime.rglob("*.gd"):
+    libraries = [runtime / "bin" / name for name in (
+        "anchor_godot.dll", "libanchor_godot.so", "libanchor_godot.dylib")
+        if (runtime / "bin" / name).is_file()]
+    if not libraries:
+        raise FileNotFoundError("Build AnchorCore before installing the player")
+    for script in [*runtime.rglob("*.gd"), runtime / "anchor.gdextension", *libraries]:
         target = dest / "addons/anchor" / script.relative_to(runtime)
         target.parent.mkdir(parents=True, exist_ok=True)
         copy2(script, target)

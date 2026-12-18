@@ -7,9 +7,9 @@ if (!(Test-Path -LiteralPath (Join-Path $runtime 'playback/anchor_player.gd') -P
 }
 if (Test-Path -LiteralPath (Join-Path $dest '.git')) { throw 'Refusing to overwrite a repository.' }
 New-Item -ItemType Directory -Force -Path $dest | Out-Null
-# Only copy runtime sources. No Git metadata or build products.
+& (Join-Path $Source 'scripts/build-native.ps1')
 $root = (Resolve-Path -LiteralPath $runtime).Path
-foreach ($file in (Get-ChildItem -LiteralPath $root -Filter '*.gd' -File -Recurse)) {
+foreach ($file in (Get-ChildItem -LiteralPath $root -File -Recurse | Where-Object { $_.Extension -in '.gd','.gdextension','.so','.dll','.dylib' })) {
     $target = Join-Path $dest $file.FullName.Substring($root.Length + 1)
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target) | Out-Null
     if ((Test-Path -LiteralPath $target) -and

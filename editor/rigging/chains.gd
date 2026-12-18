@@ -36,8 +36,11 @@ static func bind_path(e,path,count,lo=-180,hi=180):
 		while segment<ends.size()-1 and d>ends[segment]: segment+=1
 		var u=inverse_lerp(ends[segment-1],ends[segment],d)
 		var local=path[segment-1].lerp(path[segment],u)
-		var id=r.point(r.warp(l,local))
 		coords.append(local)
+	# Finish sampling before adding any points. Partial chains invalidate saved poses.
+	var world=coords.map(func(x): return r.warp(l,x))
+	for j in count:
+		var id=r.point(world[j])
 		var a=r.points[id]
 		a.title=l.title+" · "+str(id+1)
 		if j>0: a.parent=id-1

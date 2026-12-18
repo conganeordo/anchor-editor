@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 LOCAL = ROOT / ".local"
 WORK = LOCAL / "workflow"
 MANIFEST = ROOT.parent / "anchor-rust/Cargo.toml"
+NATIVE = ROOT.parent / "anchor-godot/native/Cargo.toml"
 COMPONENTS = ("anchor-godot", "anchor-rust", "anchor-spec")
 
 
@@ -43,15 +44,27 @@ def archive(folder, path):
 def licenses(dir_, engine):
     dir_.mkdir()
     run(engine, "--headless", "--path", ROOT, "--script", "res://tools/notices.gd", "--", dir_ / "godot.txt")
-    metadata = json.loads(output("cargo", "metadata", "--manifest-path", MANIFEST, "--locked", "--format-version", "1"))
+    packages = {}
+    for manifest in (MANIFEST, NATIVE):
+        metadata = json.loads(output("cargo", "metadata", "--manifest-path", manifest,
+                                     "--locked", "--format-version", "1"))
+        packages.update((pkg["id"], pkg) for pkg in metadata["packages"])
     with (dir_ / "crates.txt").open("w", encoding="utf-8") as out:
-        for package in metadata["packages"]:
+        for package in packages.values():
             name = package["name"]
-            if name == "anchor-runtime":
+            if name in ("anchor-runtime", "anchor-godot"):
                 continue
             out.write(f"\n{name} {package['version']} ({package['license']})\n")
             src = Path(package["manifest_path"]).parent
             files = sorted(src.glob("LICENSE*"))
+            if package["license"] == "MPL-2.0" and name.startswith(("godot", "gdextension-")):
+                out.write("Copyright (c) godot-rust; Bromeon and contributors.\n"
+                          "Mozilla Public License 2.0 https://mozilla.org/MPL/2.0/\n"
+                          f"Unmodified source: https://crates.io/api/v1/crates/{name}/{package['version']}/download\n")
+                continue
+            if name == "nanoserde-derive" and not files:
+                parent = next(p for p in packages.values() if p["name"] == "nanoserde")
+                files = [Path(parent["manifest_path"]).parent / "LICENSE-MIT"]
             if not files:
                 raise RuntimeError(f"missing license for {name}")
             for file in files:
@@ -105,6 +118,8 @@ def build(engine, out, report):
         if output("git", "-C", repo, "status", "--porcelain"):
             raise RuntimeError(f"commit edits in {repo.name} before packaging")
         revisions[repo.name] = output("git", "-C", repo, "rev-parse", "HEAD")
+    run("cargo", "build", "--manifest-path", NATIVE, "--release", "--locked",
+        "--target-dir", NATIVE.parent / "target")
     out.mkdir(parents=True, exist_ok=False)
     app = out / "Anchor"
     with zipfile.ZipFile(out / "Anchor-source.zip", "x") as source:
@@ -120,8 +135,11 @@ def build(engine, out, report):
                     part.extractall(app)
                 elif repo.name == "anchor-godot":
                     for entry in part.namelist():
-                        if entry.startswith("addons/anchor/") and entry.endswith(".gd"):
+                        if entry.startswith("addons/anchor/") and entry.endswith((".gd", ".gdextension")):
                             part.extract(entry, app)
+                    lib = Path("addons/anchor/bin/anchor_godot.dll")
+                    (app / lib.parent).mkdir(exist_ok=True)
+                    shutil.copy2(NATIVE.parent / "target/release" / lib.name, app / lib)
                     (app / "addons/anchor/LICENSE").write_bytes(part.read("LICENSE"))
     rev = "\n".join(f"{name} {sha}" for name, sha in revisions.items())
     (app / "runtime").mkdir()
@@ -146,6 +164,7 @@ def build(engine, out, report):
         encoding="utf-8")
     player = out / "GodotPlayer"
     player_bundle.install(app, player, samples)
+    shutil.copytree(app / "notices", player / "notices")
     archive(player, out / "Anchor-Godot.zip")
     dist = out / "Anchor-Windows-x64.zip"
     archive(app, dist)

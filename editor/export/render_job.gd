@@ -21,6 +21,7 @@ var include_markers=false
 
 func _init(source,format,settings,title=""):
 	rig=Rig.new()
+	rig.native.frozen=true
 	rig.mode=source.mode
 	rig.points=source.points.duplicate(true)
 	rig.layers=source.layers.duplicate(true)
