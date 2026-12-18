@@ -117,9 +117,13 @@ static func relative_offset(host,text,id,axis):
 
 static func add_pin(host,p,id):
 	var i=host.stage.selected
-	if i<0: return
+	if i<0:
+		host.refresh("请先在左侧选中一个图层")
+		return
 	var l=host.r.layers[i]
-	if l.get("locked",false): return
+	if l.get("locked",false):
+		host.refresh("图层已锁定，请先点击左侧的锁图标解锁")
+		return
 	if id in l.ids:
 		host.stage.active=id
 		host.refresh("该点已绑定在当前图层")
@@ -133,7 +137,8 @@ static func add_pin(host,p,id):
 		host.refresh("请点击所选图片范围内的位置或重叠锚点")
 		return
 	host.remember()
-	if id<0: id=host.r.point(p)
+	var sharing=id>=0
+	if not sharing: id=host.r.point(p)
 	if l.ids.size()==1 and l.get("magnify",1.0)!=1.0:
 		var mag=l.magnify
 		l.size*=mag
@@ -145,7 +150,12 @@ static func add_pin(host,p,id):
 	l.local.append(local)
 	host.stage.active=id
 	host.fit_keys()
-	host.refresh("已绑定锚点 %02d，可选择另一图层并点击此点共享"%(id+1))
+	var title=host.r.points[id].get("title","锚点 "+str(id+1))
+	if sharing:
+		var owners=host.Bindings.owners(host.r,id)
+		host.refresh("已共享 · %s 已连接 %d 层 · %s"%[title,owners.size(),l.title])
+	else:
+		host.refresh("已添加 %s · 换图层后点击此点即可共享"%title)
 
 static func joint_dialog(host):
 	var i=host.stage.active

@@ -1,6 +1,25 @@
 extends RefCounted
 const RigidDrag=preload("res://editor/rigging/rigid_drag.gd")
 
+static func select_pin(host,id):
+	var owners=host.Bindings.owners(host.r,id)
+	if not owners.is_empty() and host.stage.selected not in owners:
+		var group=host.stage.multi.duplicate()
+		host.select(owners[0])
+		host.stage.multi.assign(group)
+	host.panels.tab=0
+	host.panels.folded_sections["锚点"]=false
+	host.panels.stale=true
+	host.focus_point(id)
+
+# A rejected movement must not clear redo or leave an empty undo step.
+static func finish_motion(host,prior):
+	if prior!=null:
+		host.session.remember(prior)
+		host.drag_started=true
+	if host.auto_key and host.animating: host.record()
+	else: host.refresh("已调整姿势 · 换帧或播放前按 K 记录" if host.animating else "已调整摆放")
+
 static func _gui_input(host,e):
 	if host.dialog_open or host.exporting: return
 	if e is InputEventMouseButton and e.pressed:
@@ -24,52 +43,14 @@ static func _gui_input(host,e):
 		return
 	if host.snap: p=p.snapped(Vector2(8,8))
 	if e is InputEventMouseMotion:
-		if host.dragging=="":
-			host.chrome.mouse=m
-			host.queue_redraw()
-		if host.dragging in ["pin","multi","image","rigid"] and not host.drag_started:
-			if m.distance_to(host.down_at)<2: return
-			host.remember()
-			if host.dragging=="image" and host.animating:
-				var l=host.r.layers[host.stage.selected]
-				host.stage.active=host.add_pivot(l)
-				host.grab_offset=host.r.points[host.stage.active].p-host.last_pos
-				host.dragging="pin"
-				host.channel="p"
-			host.drag_started=true
-		match host.dragging:
-			"box":
-				host.stage.box.end=p
-				host.stage.queue_redraw()
-			"multi","rigid":
-				var ids=host.stage.multi if host.dragging=="multi" else host.r.layers[host.stage.selected].ids
-				if not RigidDrag.move(host,ids,p-host.last_pos): return
-				if host.auto_key and host.animating:
-					host.channel="pose"
-					host.record()
-				else: host.refresh()
-			"paint": host.paint_at(p)
-			"pan":
-				host.auto_fit=false
-				host.stage.pan+=e.relative
-				host.stage.queue_redraw()
-			"pin":
-				var ids=host.r.rigid_selection([host.stage.active])
-				if ids.size()>1:
-					if not RigidDrag.move(host,ids,p+host.grab_offset-host.r.points[host.stage.active].p): return
-					host.channel="pose"
-				else: host.r.solve(host.stage.active,p+host.grab_offset)
-				if host.auto_key and host.animating:
-					if host.channel!="p": host.channel="pose"
-					host.record()
-				else: host.refresh()
-			"image":
-				host.r.layers[host.stage.selected].origin+=p-host.last_pos
-				host.refresh()
-		host.last_pos=p
+		motion(host,e,m,p)
 		return
 	if not e is InputEventMouseButton: return
 	if not e.pressed:
+		# Quick drags can deliver the release before any intermediate motion.
+		if host.dragging in ["pin","multi","rigid","image"]:
+			if e.button_index!=MOUSE_BUTTON_LEFT: return
+			if not p.is_equal_approx(host.last_pos): motion(host,e,m,p)
 		if host.dragging in ["pin","multi","rigid"] and host.drag_started: host.panels.stale=true
 		if host.dragging=="box":
 			for k in host.r.points.size():
@@ -122,10 +103,14 @@ static func _gui_input(host,e):
 	if host.tool==1:
 		host.add_pin(p,id)
 	elif id>=0:
-		host.stage.active=id
-		if not host.r.points[id].fixed and not host.r.points[id].get("locked",false) and not host.locked_point(id):
+		select_pin(host,id)
+		if host.locked_point(id):
+			host.refresh("关联图层已锁定 · 请先解锁左侧标有 ◆ 的图层")
+			return
+		if not host.r.points[id].fixed and not host.r.locked(id):
 			host.dragging="multi" if host.stage.multi.size()>1 else "pin"
-		host.refresh("右键解除锁定" if host.r.points[id].fixed or host.r.points[id].get("locked",false) else "拖动锚点，按 K 记录姿势")
+		var hint="拖动将自动记录当前帧" if host.auto_key and host.animating else "拖动锚点，按 K 记录姿势"
+		host.refresh("锚点已锁定 · 检查右键锁定或控制轨道" if host.dragging=="" else hint)
 	else:
 		for i in host.r.draw_order(-1,true):
 			var l=host.r.layers[i]
@@ -147,6 +132,59 @@ static func _gui_input(host,e):
 					host.dragging="pin"
 					host.grab_offset=host.r.points[closest].p-p
 			return
+
+static func motion(host,e,m,p):
+	if host.dragging=="":
+		host.chrome.mouse=m
+		host.queue_redraw()
+	var prior=null
+	if host.dragging in ["pin","multi","image","rigid"] and not host.drag_started:
+		if m.distance_to(host.down_at)<2: return
+		if host.dragging=="image":
+			host.remember()
+			host.drag_started=true
+		else:
+			prior=host.snapshot()
+		if host.dragging=="image" and host.animating:
+			var l=host.r.layers[host.stage.selected]
+			host.stage.active=host.add_pivot(l)
+			host.grab_offset=host.r.points[host.stage.active].p-host.last_pos
+			host.dragging="pin"
+			host.channel="p"
+	match host.dragging:
+		"box":
+			host.stage.box.end=p
+			host.stage.queue_redraw()
+		"multi","rigid":
+			var ids=host.stage.multi if host.dragging=="multi" else host.r.layers[host.stage.selected].ids
+			if not RigidDrag.move(host,ids,p-host.last_pos): return
+			host.channel="pose"
+			finish_motion(host,prior)
+		"paint": host.paint_at(p)
+		"pan":
+			host.auto_fit=false
+			host.stage.pan+=e.relative
+			host.stage.queue_redraw()
+		"pin":
+			var ids=host.r.rigid_selection([host.stage.active])
+			if ids.size()>1:
+				if not RigidDrag.move(host,ids,p+host.grab_offset-host.r.points[host.stage.active].p): return
+				host.channel="pose"
+			else:
+				var target=p+host.grab_offset
+				var before=host.r.points[host.stage.active].p
+				host.r.solve(host.stage.active,target)
+				if before.distance_to(host.r.points[host.stage.active].p)<0.01 and before.distance_to(target)>0.5:
+					if prior!=null:
+						for i in host.r.points.size(): host.r.points[i].p=prior[0][i].p
+					host.refresh("锚点受限 · 检查上游、锁定和刚性连接，或拖动图层整体")
+					return
+			if host.channel!="p": host.channel="pose"
+			finish_motion(host,prior)
+		"image":
+			host.r.layers[host.stage.selected].origin+=p-host.last_pos
+			host.refresh()
+	host.last_pos=p
 
 static func _input(host,e):
 	if not e is InputEventKey or not e.pressed or e.echo or host.exporting or host.dialog_open or host.dragging!="": return

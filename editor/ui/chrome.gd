@@ -128,5 +128,13 @@ func draw():
 	add("fit",x-36,y,"fit","适配画布",e.layout)
 	e.rect(Rect2(0,h-FOOT,w,FOOT),BAR)
 	var hovered=hit(mouse)
-	e.label_at(12,h-6,hovered.tip if not hovered.is_empty() else e.message,DIM,11,w-292)
+	var room=w-292
+	if e.recovery_time!="":
+		room-=105
+		e.label_at(room+16,h-6,"恢复副本 "+e.recovery_time,DIM,11,101)
+	if e.tool==1:
+		e.label_at(12,h-6,"点图添加 · 点已有点共享 · V 返回",ACCENT,12,197)
+		e.label_at(220,h-6,e.message,TEXT,12,room-208)
+	else:
+		e.label_at(12,h-6,hovered.tip if not hovered.is_empty() else e.message,TEXT,12,room)
 	e.draw_string(e.font,Vector2(w-275,h-6),"%d 层    %d 锚点        Tab  专注模式       F1  帮助"%[e.r.layers.size(),e.r.points.size()],HORIZONTAL_ALIGNMENT_RIGHT,262,11,DIM)

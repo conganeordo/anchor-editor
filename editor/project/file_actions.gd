@@ -113,7 +113,9 @@ static func file_action(host,kind,path):
 static func autosave(host):
 	host.timer=0
 	if not host.dirty: return
-	if host.session.autosave(host.r): host.refresh("已自动保存恢复副本")
+	if host.session.autosave(host.r):
+		host.recovery_time=Time.get_time_string_from_system().left(5)
+		host.queue_redraw()
 	else: host.refresh(host.session.error)
 
 static func recover(host):

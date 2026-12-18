@@ -172,6 +172,7 @@ func run():
 	expect(editor.r.keys.has(editor.LAST),"loop closure key")
 	await click(Vector2(editor.timeline_x(24),editor.timeline.position.y+editor.timeline.HEADER+10))
 	expect(int(editor.frame)==24,"timeline seek")
+	await click(editor.timeline.button_center("record"))
 	await drag(design(238,85),design(277,200))
 	var shade=editor.r.points[2].p
 	expect(shade.distance_to(Vector2(77,0))<0.5,"shade follows hand")

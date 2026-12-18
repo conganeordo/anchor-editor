@@ -32,6 +32,7 @@ func run():
 	l.tracks["另一个"].variant[0].value=1
 	r.sample(0)
 	editor.reset_doc(r)
+	editor.toggle_auto()
 	await settle()
 	var initial=editor.Doc.encode(r)
 	phase="library"

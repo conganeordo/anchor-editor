@@ -65,7 +65,8 @@ var message="拖动锚点摆姿势，右键切换绝对锁定"
 var dirty:
 	get: return session.dirty()
 var dialog_open=false
-var auto_key=true
+var auto_key=false
+var recovery_time=""
 var animating=true
 var exporting=false
 var show_camera=false
@@ -274,6 +275,8 @@ func reset_doc(next,file="",unsaved=false):
 	playing=false
 	timer=0
 	session.reset(file,unsaved)
+	auto_key=false
+	recovery_time=""
 	Welcome.add(file)
 	panels.search.clear()
 	panels.collapsed.clear()
@@ -418,13 +421,21 @@ func toggle_handles():
 func set_tool(i):
 	stage.handles.visible=false
 	tool=i
+	if i==1:
+		panels.tab=0
+		panels.folded_sections["锚点"]=false
+		panels.scroller.scroll_vertical=0
 	panels.stale=true
 	stage.pins=true
-	refresh(["拖动锚点摆姿势，拖动未绑定图片可移动图层","选中图层后点击图片加点，点击已有点可共享锚点","点击锚点切换绝对锁定状态"][tool])
+	refresh(["拖动锚点摆姿势，拖动未绑定图片可移动图层","选择左侧图层，在图案上单击","点击锚点切换绝对锁定状态"][tool])
 
 func toggle_auto():
-	auto_key=not auto_key
-	queue_redraw()
+	auto_key=not (auto_key and animating)
+	if auto_key:
+		animating=true
+		refresh("自动记录已开启 · 拖动将写入当前帧，Ctrl + Z 可撤销")
+	else:
+		refresh("手动记录 · 换帧或播放前按 K 记录")
 
 func toggle_mesh():
 	stage.mesh=not stage.mesh

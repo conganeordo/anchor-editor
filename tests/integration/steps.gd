@@ -9,6 +9,7 @@ func run():
 		print("FAIL bad Steps template")
 		quit(1)
 		return
+	await click(editor.timeline.button_center("record"))
 	await choose_layer(4)
 	var sheet=editor.timeline
 	await click(sheet.position+Vector2(sheet.px(24),sheet.row_y(1)))

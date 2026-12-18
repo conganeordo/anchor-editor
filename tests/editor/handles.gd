@@ -13,6 +13,7 @@ func run():
 	var r=editor.Rig.new()
 	r.layer("Compass",img,Vector2(-65,-28))
 	editor.reset_doc(r)
+	editor.toggle_auto()
 	editor.stage.zoom=1.3
 	editor.stage.pan=Vector2(37,19)
 	await settle()

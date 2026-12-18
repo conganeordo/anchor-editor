@@ -19,6 +19,7 @@ func run():
 	var before=editor.r.warp(l,l.size*0.5)
 	expect(before.distance_to(Vector2(46,23))<0.03,"static placement")
 	await click(Vector2(editor.timeline_x(24),editor.timeline.position.y+editor.timeline.HEADER+10))
+	await click(editor.timeline.button_center("record"))
 	await drag(design(246,223),design(288,110))
 	if editor.r.points.size()!=1:
 		print("FAIL missing automatic pivot")

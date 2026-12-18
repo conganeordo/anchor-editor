@@ -245,7 +245,7 @@ func update():
 	if prev_layer!=e.stage.selected: scroller.scroll_vertical=0
 	prev_id=e.stage.active
 	prev_layer=e.stage.selected
-	var signature=[prev_layer,search.text,e.r.draw_order()]
+	var signature=[prev_layer,prev_id,search.text,e.r.draw_order()]
 	for l in e.r.layers: signature.append([l.title,l.get("group",""),l.variant,l.assets[l.variant].thumbnail,l.visible,l.get("locked",false)])
 	if signature!=tree_signature:
 		tree_signature=signature
@@ -276,11 +276,12 @@ func rebuild_tree():
 			groups[group]=folder
 		var item=tree.create_item(groups.get(group,root))
 		item.set_metadata(0,j)
-		item.set_text(0,l.title)
+		var linked=prev_id>=0 and prev_id in l.ids
+		item.set_text(0,("◆ " if linked else "")+l.title)
 		item.set_icon(0,l.assets[l.variant].thumbnail)
 		item.set_icon_max_width(0,21)
 		item.set_custom_color(0,Color("e7e6ff") if j==prev_layer else (Color("cacacf") if l.visible else Color("797980")))
-		item.set_tooltip_text(0,l.title+"  ·  %d × %d"%[l.size.x,l.size.y]+"\n拖动排序（动画自动记录开启时写入当前帧），双击重命名，右键更多操作")
+		item.set_tooltip_text(0,l.title.left(16)+"  ·  %d × %d"%[l.size.x,l.size.y]+"\n双击改名 · 右键更多\n拖动排序 · 自动记录时写入当前帧")
 		var locked=l.get("locked",false)
 		item.add_button(1,Icons.get_icon("eye" if l.visible else "hidden",15),1,false,"隐藏图层" if l.visible else "显示图层")
 		item.add_button(2,Icons.get_icon("lock" if locked else "unlock",14),2,false,"解锁图层" if locked else "锁定图层")
@@ -371,13 +372,17 @@ func effects_panel(l):
 		icon_button(h,"up","上移效果",e.effect_action.bind(j,"up"))
 		icon_button(h,"trash","删除效果",e.effect_action.bind(j,"remove"))
 
+func pin_tool(h):
+	var adding=e.tool==1
+	var b=button(h,"返回拖动  V" if adding else "添加锚点  A",e.set_tool.bind(0 if adding else 1),adding,"cursor" if adding else "pin")
+	b.custom_minimum_size.x=108
+
 func binding_panel(l):
 	var h=row()
 	label(h,"形变",Color("aaaab4"),52)
 	button(h,"刚性",e.set_soft.bind(false),not l.soft)
 	button(h,"柔性",e.set_soft.bind(true),l.soft)
-	if section("锚点"):
-		if l.ids.is_empty(): button(inspector,"添加锚点    A",e.set_tool.bind(1),false,"pin")
+	if section("锚点",pin_tool):
 		for k in l.ids:
 			var a=e.r.points[k]
 			h=row()
@@ -391,8 +396,11 @@ func binding_panel(l):
 			label(h,e.r.points[id].get("title","锚点 "+str(id+1)))
 			pin_actions(h,id)
 		if id>=0:
-			pin_properties(id)
 			var owners=e.Bindings.owners(e.r,id)
+			h=row()
+			label(h,"当前锚点 · "+e.r.points[id].get("title","锚点 "+str(id+1)),Color("bcbaff"))
+			label(h,"关联 %d 层"%owners.size(),Color("bcbaff"),58)
+			pin_properties(id)
 			if owners.size()>1:
 				h=row()
 				var select=OptionButton.new()
