@@ -14,16 +14,16 @@
 
 ## 从 GitHub 获取
 
-在同一个空目录内运行。将 OWNER 换成 GitHub 用户名或组织名。只开发编辑器时，前三条克隆命令就够了。
+在同一个空目录内运行。只开发编辑器时，前三条克隆命令就够了。
 
 ```sh
-git clone https://github.com/OWNER/anchor-editor.git
-git clone https://github.com/OWNER/anchor-godot.git
-git clone https://github.com/OWNER/anchor-rust.git
-git clone https://github.com/OWNER/anchor-spec.git
-git clone https://github.com/OWNER/anchor-orbit.git
-git clone https://github.com/OWNER/anchor-python.git
-git clone https://github.com/OWNER/anchor-skills.git
+git clone https://github.com/conganeordo/anchor-editor.git
+git clone https://github.com/conganeordo/anchor-godot.git
+git clone https://github.com/conganeordo/anchor-rust.git
+git clone https://github.com/conganeordo/anchor-spec.git
+git clone https://github.com/conganeordo/anchor-orbit.git
+git clone https://github.com/conganeordo/anchor-python.git
+git clone https://github.com/conganeordo/anchor-skills.git
 ```
 
 ## 日常开发
@@ -34,19 +34,7 @@ git clone https://github.com/OWNER/anchor-skills.git
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/sync-runtime.ps1
 ```
 
-需要 Rust 1.94+ 和平台链接器。其他系统先在 anchor-godot 中执行 `pwsh -File scripts/build-native.ps1`，再将 `anchor-godot/addons/anchor/` 的内容和仓库根目录的 LICENSE 复制到该目录。Rust 的独立测试可在 anchor-rust 内用 `cargo test --locked` 运行。编辑器完整验证见 [README](../README.md)。
-
-## 首次发布
-
-先在 GitHub 创建七个同名空仓库。不要在 GitHub 自动初始化 README 或许可证。每个仓库单独查看 `git status`、提交记录和准备发布的内容。以下以编辑器为例，其余六个替换目录名与远端仓库名。若已经从 GitHub 克隆，跳过添加 origin。
-
-```sh
-cd anchor-editor
-git remote add origin https://github.com/OWNER/anchor-editor.git
-git push -u origin main
-```
-
-日常只在修改过的仓库中提交并推送。跨仓改动应在各个 PR 中注明需要搭配的提交。编辑器保留拆分前的提交和标签，发布前也应检查历史中是否有不希望公开的信息。无需先生成归档。
+需要 Rust 1.94+ 和平台链接器。其他系统先在 anchor-godot 中执行 `pwsh -File scripts/build-native.ps1`，再将 `anchor-godot/addons/anchor/` 的内容和仓库根目录的 LICENSE 复制到编辑器的 `addons/anchor/`。Rust 的独立测试可在 anchor-rust 内用 `cargo test --locked` 运行。编辑器完整验证见 [开发与验证](Development.md)。
 
 ## 找文件
 

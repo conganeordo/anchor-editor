@@ -38,7 +38,9 @@ static func add_effect(host,id):
 
 static func effect_form(host,j):
 	var fx=host.r.layers[host.stage.selected].effects[j]
-	host.form(fx.id,{"强度 / 碰撞半径":fx.amount,"每片段周期数":fx.cycles,"弹簧阻尼":fx.damping,"碰撞中心 X":fx.x,"碰撞中心 Y":fx.y},func(v):
+	var labels={"强度 / 碰撞半径":fx.amount,"每片段周期数":fx.cycles,"弹簧阻尼":fx.damping,"碰撞中心 X":fx.x,"碰撞中心 Y":fx.y}
+	if fx.id in host.r.Effects.SECONDARY: labels={"强度":fx.amount,"周期":fx.cycles,"阻尼":fx.damping,"延迟（帧）":fx.x,"范围（px）":fx.y}
+	host.form(fx.id,labels,func(v):
 		if not v.all(func(t): return t.is_valid_float()): return
 		host.remember()
 		fx.amount=clampf(v[0].to_float(),-5000,5000)

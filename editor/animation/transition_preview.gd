@@ -38,7 +38,48 @@ static func open(host):
 	loop.button_pressed=true
 	loop.toggled.connect(func(on): actor.loop=on)
 	controls.add_child(loop)
+	var extra=HBoxContainer.new()
+	body.add_child(extra)
+	var sync=CheckBox.new()
+	sync.text="对齐接触区间"
+	sync.tooltip_text="对齐共同支撑点，否则保持周期相位"
+	extra.add_child(sync)
+	var pause=Button.new()
+	pause.text="暂停"
+	pause.toggle_mode=true
+	pause.toggled.connect(func(on):
+		actor.playing=not on
+		pause.text="继续" if on else "暂停")
+	extra.add_child(pause)
+	var step=Button.new()
+	step.text="单帧"
+	step.pressed.connect(func():
+		pause.button_pressed=true
+		actor.advance(1.0/(actor.view.rig.fps*actor.speed)))
+	extra.add_child(step)
+	var slow=CheckBox.new()
+	slow.text="¼ 速"
+	slow.toggled.connect(func(on):actor.speed=0.25 if on else 1.0)
+	extra.add_child(slow)
 	var names=host.r.clips.keys()
+	var via=HBoxContainer.new()
+	body.add_child(via)
+	var ease=CheckBox.new()
+	ease.text="平滑交接"
+	ease.toggled.connect(func(on):actor.smooth_fade=on)
+	via.add_child(ease)
+	var middle=OptionButton.new()
+	middle.add_item("无中间姿势")
+	for n in names: middle.add_item(n)
+	var frame=SpinBox.new()
+	frame.suffix="帧"
+	middle.item_selected.connect(func(i):
+		actor.waypoint_clip=names[i-1] if i else ""
+		frame.max_value=host.r.clips[names[i-1]].length-1 if i else 0)
+	frame.max_value=0
+	frame.value_changed.connect(func(t):actor.waypoint_frame=t)
+	via.add_child(middle)
+	via.add_child(frame)
 	for side in 2:
 		var pick=OptionButton.new()
 		pick.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -48,7 +89,11 @@ static func open(host):
 		controls.add_child(pick)
 		var button=Button.new()
 		button.text="播放 A" if side==0 else "播放 B"
-		button.pressed.connect(func(): actor.play_clip(names[pick.selected],seconds.value))
+		button.pressed.connect(func():
+			var duration=seconds.value/actor.speed
+			if sync.button_pressed: actor.play_contact_synced(names[pick.selected],duration)
+			else: actor.play_clip(names[pick.selected],duration)
+			actor.playing=not pause.button_pressed)
 		controls.add_child(button)
 	actor.play_clip(host.r.current)
 	dialog.canceled.connect(host.close_dialog.bind(dialog))

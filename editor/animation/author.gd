@@ -52,7 +52,10 @@ static func relative_form(e):
 	var i=e.stage.active
 	var a=e.r.points[i]
 	var p=a.p-e.r.points[a.parent].p
-	e.form("相对上游 · 仅跟随时生效",{"X":p.x,"Y":p.y},func(v):
+	if a.has("attachment"):
+		var offsets=a.get("tracks",{}).get(e.r.current,{}).get("relative",[])
+		p=a.attachment.offset if offsets.is_empty() else Motion.sample(offsets,e.frame)
+	e.form("局部坐标偏移" if a.has("attachment") else "相对上游 · 仅跟随时生效",{"X":p.x,"Y":p.y},func(v):
 		if not v.all(func(x):return x.is_valid_float() and is_finite(x.to_float())): return
 		e.remember()
 		e.r.ensure_rest()
@@ -64,7 +67,9 @@ static func relative_form(e):
 static func effect_form(e,index):
 	var fx=e.r.layers[e.stage.selected].effects[index]
 	var current=e.r.Effects.evaluated(fx,e.r)
-	e.form(fx.id+" · 参数关键帧",{"强度":current.amount,"周期":current.cycles,"阻尼":current.damping,"X":current.x,"Y":current.y},func(v):
+	var labels={"强度":current.amount,"周期":current.cycles,"阻尼":current.damping,"X":current.x,"Y":current.y}
+	if fx.id in e.r.Effects.SECONDARY: labels={"强度":current.amount,"周期":current.cycles,"阻尼":current.damping,"延迟（帧）":current.x,"范围（px）":current.y}
+	e.form(fx.id+" · 参数关键帧",labels,func(v):
 		if not v.all(func(x):return x.is_valid_float() and is_finite(x.to_float())): return
 		var values=v.map(func(x):return x.to_float())
 		if values[1]<1 or values[1]>100 or values[2]<0.01 or values[2]>5:

@@ -63,6 +63,7 @@ func run():
 	editor.animating=true
 	editor.select(0)
 	editor.seek(2)
+	editor.channel="order"
 	editor.move_layer(1)
 	expect(r.draw_order(1.99)==[0,1] and r.draw_order(2)==[1,0],"step key")
 	expect(not clip.has("order"),"independent clips")

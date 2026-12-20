@@ -16,6 +16,16 @@ func open(e):
 		if item.enabled and id not in ["commands","more"]:
 			entries.append([item.icon if item.icon!="" else "export",item.tip,item.call])
 	entries.append_array(e.file_actions())
+	entries.append(["curve","时间轴 · 从姿势提取所选锚点的位置轨道",preload("../animation/rhythm.gd").extract.bind(e)])
+	entries.append(["search","导出 · 动画质量体检",preload("../export/quality_dialog.gd").open.bind(e)])
+	entries.append(["curve","时间轴 · 批量错峰与速度曲线",preload("../animation/rhythm.gd").open.bind(e)])
+	entries.append(["fx","二次运动 · 选中锚点组或图层",preload("../animation/secondary.gd").open.bind(e)])
+	entries.append(["link","网格 · 连接体检",preload("../rigging/interface_check.gd").open.bind(e)])
+	entries.append(["link","网格 · 形变锚点 / 连续弯曲 / 动态裁切",preload("../rigging/surface_dialog.gd").open.bind(e)])
+	entries.append(["link","网格 · 图层接缝与焊接",preload("../rigging/seam_dialog.gd").launch.bind(e)])
+	entries.append(["link","锚点 · 局部坐标与旋转继承",preload("../rigging/attachment.gd").show.bind(e)])
+	entries.append(["texture","参考图 · 对齐与轮廓   F3",e.reference.settings])
+	entries.append(["fit","显示或隐藏参考图   F2",e.reference.toggle])
 	preload("res://editor/animation/author.gd").register(entries,e)
 	entries.append(["search","搜索图层或组   Ctrl+F",e.find_layer])
 	for item in e.timeline.buttons:

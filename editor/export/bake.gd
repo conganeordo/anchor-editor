@@ -10,15 +10,18 @@ static func header(r):
 		var images=[]
 		for a in l.assets: images.append(a.png)
 		data.layers.append({"name":l.title,"uv":uv,"triangles":Array(r.triangles(l)),"images":images,"skins":l.get("skins",{})})
+		if l.has("cut"): data.layers.back().cut=l.cut
 	return data
 
 static func sample(r,t):
 	r.sample(t)
 	if not r.native.prepare(r): return []
 	var frame=[]
-	for l in r.layers:
+	var meshes=r.geometry_all(true)
+	for index in r.layers.size():
+		var l=r.layers[index]
 		if not l.visible: continue
-		var vertices=r.geometry(l,true)
+		var vertices=meshes[index]
 		var bytes=vertices.to_byte_array()
 		# Double-precision builds must still write the AVM1 float32 format.
 		if bytes.size()!=vertices.size()*8:

@@ -339,6 +339,17 @@ func mesh_panel(l,i):
 	icon_button(h,"brush","笔刷",e.mesh_tool.bind(4),e.tool==4)
 	if l.has("weights"):
 		h=row()
+		icon_button(h,"link","图层接缝与焊接",preload("../rigging/seam_dialog.gd").launch.bind(e))
+		var channel=OptionButton.new()
+		channel.name="MaterialChannel"
+		channel.fit_to_longest_item=false
+		channel.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		for text in e.MeshActions.LABELS: channel.add_item(text)
+		channel.select(e.MeshActions.FIELDS.find(e.stage.paint_channel))
+		channel.item_selected.connect(func(index):e.MeshActions.channel(e,index))
+		h.add_child(channel)
+		button(h,"重置",e.MeshActions.reset.bind(e))
+		h=row()
 		button(h,"平滑",e.smooth_weights)
 		icon_button(h,"shield","防翻转",e.layer_value.bind("protect",not l.get("protect",false),i),l.get("protect",false))
 		icon_button(h,"mirror","镜像",e.mirror_toggle,e.mirror)
@@ -424,6 +435,7 @@ func pin_actions(h,id):
 	var a=e.r.points[id]
 	icon_button(h,"edit","命名",e.edit_name.bind("point"))
 	if a.fixed: icon_button(h,"fix","解除旧版固定",e.fix.bind(id),true)
+	icon_button(h,"link","局部坐标 · 方向与继承",preload("../rigging/attachment.gd").show.bind(e),a.has("attachment"))
 	icon_button(h,"settings","关节角度 / 方向 / 权重 / 滑轨",e.joint_dialog)
 	icon_button(h,"trash","删除",e.remove_point)
 

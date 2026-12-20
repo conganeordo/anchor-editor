@@ -187,6 +187,7 @@ func _draw():
 	tool(670,"onion",e.toggle_onion,"洋葱皮 · 显示前后三帧",e.onion)
 	tool(708,"curve",e.edit_curve,"编辑出段插值 · "+e.curve_name())
 	tool(737,"flag",e.add_event,"编辑当前帧事件")
+	if size.x>925: tool(769,"pin",preload("contacts.gd").show.bind(e),"接触区间与滑动检测   F4")
 	tool(size.x-125,"minus",set_zoom.bind(0.5,px(e.frame)),"缩小时间轴")
 	tool(size.x-96,"fit",fit_view,"适配完整片段",false,58,"%d%%"%roundi(zoom*100))
 	tool(size.x-36,"plus",set_zoom.bind(2.0,px(e.frame)),"放大时间轴")
@@ -240,6 +241,7 @@ func _draw():
 			if selected and action=="keys" and delta!=0:
 				var dest=px(t+delta)
 				if dest>=hsplit+5: diamond(dest,y,Color.WHITE)
+	preload("contacts.gd").markers(self)
 	var x=px(e.frame)
 	if x>hsplit and x<size.x-6:
 		fill(x,HEADER+20,1,size.y-HEADER-20,ORANGE)

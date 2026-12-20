@@ -24,8 +24,12 @@ static func drop_point(host,k):
 	host.timeline.reset()
 	host.stage.multi.clear()
 	for layer in host.r.layers: host.Bindings.unbind(host.r,layer,k)
+	preload("res://addons/anchor/core/contacts.gd").remove_pin(host.r,k)
 	host.r.points.remove_at(k)
 	for a in host.r.points:
+		if a.has("attachment"):
+			if a.attachment.direction==k: a.erase("attachment")
+			elif a.attachment.direction>k: a.attachment.direction-=1
 		if a.get("parent",-1)==k: detach_parent(a)
 		elif a.get("parent",-1)>k: a.parent-=1
 		if not a.has("hinge"): continue
@@ -35,6 +39,13 @@ static func drop_point(host,k):
 				if a.hinge[i]>k: a.hinge[i]-=1
 	for s in host.r.poses(): s.p.remove_at(k)
 	for l in host.r.layers:
+		if l.has("fields"):
+			l.fields=l.fields.filter(func(f): return f.pin!=k)
+			for f in l.fields:
+				if f.pin>k: f.pin-=1
+		if l.has("strip"):
+			if k in l.strip.pins: l.erase("strip")
+			else: l.strip.pins=l.strip.pins.map(func(id):return id-int(id>k))
 		for i in l.ids.size():
 			if l.ids[i]>k: l.ids[i]-=1
 
@@ -78,6 +89,7 @@ static func pin_option(host,i,flag):
 
 static func detach_parent(a):
 	a.erase("parent")
+	a.erase("attachment")
 	for lanes in a.get("tracks",{}).values(): lanes.erase("relative")
 
 static func set_parent_pin(host,index,options,id):
@@ -96,6 +108,13 @@ static func set_parent_pin(host,index,options,id):
 			if offsets.is_empty(): continue
 			for key in offsets: key.value+=shift
 		a.parent=parent
+		if a.has("attachment"):
+			var f=a.attachment
+			f.origin=host.r.points[parent].p
+			f.axis=host.r.points[f.direction].p-f.origin
+			f.offset=(a.p-f.origin).rotated(-deg_to_rad(clampf(f.angle,f.min_angle,f.max_angle)))
+			if f.axis.length()<0.0001: a.erase("attachment")
+			else: preload("attachment.gd").rebase_offsets(host.r,a,f)
 	host.refresh("已解除上游关系" if parent<0 else "已设置上游，保留当前相对位置")
 
 static func relative_offset(host,text,id,axis):

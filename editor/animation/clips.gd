@@ -76,6 +76,13 @@ static func plan(r,length,fps,scale):
 				return {"error":"第 %d 和 %d 帧会重叠，请增加片段时长"%[occupied[next],t]}
 			occupied[next]=t
 			target[t]=next
+	var contacts=r.clips[r.current].get("contacts",[]).duplicate(true)
+	if scale:
+		for c in contacts:
+			for field in ["start","end","ease_in","ease_out"]:
+				c[field]=map_frame(c[field],r.duration,length)
+	if not preload("res://addons/anchor/core/contacts.gd").valid(contacts,length,r.points.size()):
+		return {"error":"接触区间越界或重叠，请调整接触区间"}
 	var settings=Render.get_for(r)
 	if scale:
 		settings.start=map_frame(settings.start,r.duration,length)
@@ -83,7 +90,7 @@ static func plan(r,length,fps,scale):
 		if settings.until==0 and Render.get_for(r).until>0:
 			return {"error":"缩放后导出范围为空，请先重置导出范围"}
 	if Render.validate(settings,length)!="": return {"error":"导出范围超出新时长或缩放后为空，请先重置导出范围"}
-	return {"target":target,"render":settings,"length":length,"fps":fps}
+	return {"target":target,"contacts":contacts,"render":settings,"length":length,"fps":fps}
 
 static func apply(r,change):
 	var clip=r.clips[r.current]
@@ -92,6 +99,7 @@ static func apply(r,change):
 	clip.keys=keys
 	for lane in lanes(r):
 		for key in lane: key.t=change.target[key.t]
+	if clip.has("contacts"): clip.contacts=change.contacts
 	if clip.has("render"): clip.render=change.render
 	clip.length=change.length
 	clip.fps=change.fps

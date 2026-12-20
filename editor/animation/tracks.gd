@@ -49,6 +49,7 @@ static func rows(r,layer,active):
 		for k in effects.size():
 			var fx=effects[k]
 			var labels=["强度","周期","阻尼","中心 X","中心 Y"]
+			if fx.id in r.Effects.SECONDARY: labels=["强度","周期","阻尼","延迟","范围"]
 			for n in r.Effects.PARAMETERS.size():
 				var key=r.Effects.PARAMETERS[n]
 				if not Motion.track(fx,r.current,key).is_empty():

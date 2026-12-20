@@ -1,98 +1,34 @@
 # Anchor · 2D 锚点动画编辑器
 
-**开发预览版**　MIT　Godot 4.8 Compatibility　Rust 播放器
+用共享锚点连接图层，在时间轴上制作动作。一个点可以带动整层，多个点可以让连续贴图弯曲。支持导出图集、视频和可在 Godot 或 Rust 播放的动画。
 
-[星际猫快速上手 · 12 张实拍图](docs/Anchor-快速上手.html) · [交互走查记录](docs/编辑器交互走查.md)
+## 从源码启动
 
-下载 HTML 后用浏览器打开。选图层 → 右侧「绑定」→「添加锚点 A」→ 在图上单击。按 V 拖动，换帧前按 K 记录。打开工程默认手动记录，点时间轴「手动记录 K」可开启自动记录。
-
-[手臂遮挡、刚性拖动、批量绑定与图集交付](docs/DELIVERY.md)
-
-Anchor 用共享锚点连接图层。一张图可以只绕一个点转，也可以通过多个点在内部弯曲。本仓库维护编辑器和示例。播放器与格式规范分别由 anchor-godot、anchor-rust 和 anchor-spec 维护。
-
-[开发 TODO](TODO.md) · [仓库结构与检出](docs/WORKSPACE.md) · [验收记录](docs/QA.md) · [版本历史](docs/CHANGELOG.md) · [运行时](docs/RUNTIME.md)
-
-## 从 GitHub 开始
-
-安装 Rust 1.94+ 和平台链接器，将 `anchor-editor`、`anchor-godot` 和 `anchor-rust` 克隆到同一个父目录，详见[检出和发布说明](docs/WORKSPACE.md)。设置 `GODOT` 环境变量或在 PATH 中提供 godot4 或 godot。Windows 双击 **Anchor.cmd** 即可同步运行脚本并启动。未配置引擎时会弹出文件选择框，手动选择本次使用的 Godot。使用 Godot 4.8 导入 project.godot 前，先执行 `scripts/sync-runtime.ps1`。
-
-## 通用样例
-
-Windows 双击 [Gallery.cmd](examples/Gallery.cmd)。按 1 切换八足角色待机与跑步，按 2 开关宝箱，按 3 切换微风与强风。可在过渡结束前再次按键。这个独立场景只需要编辑器和 Godot 播放器两个源码仓库及 Godot 4.8。
-
-把 [八足角色](examples/gallery/spider.anchor.json)、[宝箱](examples/gallery/chest.anchor.json) 或 [旗帜](examples/gallery/flag.anchor.json) 拖到 Anchor.cmd 上可编辑。建议先另存副本。在时间轴片段菜单中选择「从当前帧派生」「检查循环首尾」或「预览片段过渡」。首尾同步修改末帧，支持 Ctrl+Z。预览使用工程副本，可调秒数、关闭循环、反复点击 A 和 B。
-
-## 先试抬脚和换鞋
-
-生成示例后运行 **examples/Steps.cmd**。按空格播放或暂停，用片段菜单切换左右脚。选左鞋，在左脚片段的位置轨道点第 24 帧，拖动脚踝观察膝盖和固定的上身。Ctrl+Z 撤销。源码版先运行 scripts/verify.ps1 生成示例。
-
-## 工作区
-
-- 悬停图标查看用途和快捷键。Ctrl+P 或 Ctrl+Shift+P 搜索命令，用上下键选择、Enter 执行。Ctrl+E 打开导出，F1 打开帮助。
-- Ctrl+F 搜索图层，Esc 清空搜索。点图层行里的眼睛或锁切换状态，右键打开操作菜单。
-- 右侧按绑定、网格、效果分栏。数值框用 ↑ ↓ 微调，按住 Shift 每次调 10。Enter 确认，Esc 或移开焦点取消。
-- 拖动侧栏边缘或时间轴上边缘调整空间。Tab 临时隐藏两侧面板，再按一次恢复。面板尺寸和属性分组的折叠状态保存在本机，可从更多菜单恢复默认布局。
-
-## 先试工作灯
-
-打开 **examples/Lamp.cmd** 加载工作灯的副本，按空格播放两秒循环。第 24 帧灯罩换色，支架折叠，电线弯曲。第一次保存会让你选自己的文件名。原始 PNG 在 `samples/parts`，动作包在 `samples/lamp.motion.json`。
-
-打开 **Anchor.cmd** 使用内置角色，或者把自己的工程拖到该脚本上。源码下的工作灯由 scripts/verify.ps1 生成。
-
-## 让身体带动脚，而脚不会拉走身体
-
-按 V 选中锚点，在右侧「绑定」中设置上游。内置角色已配置身体 → 腰 → 髋 → 膝 → 踝。拖动头盔下沿正中的橙色身体点，可以整体平移。拖脚踝时，膝盖会弯曲，髋部阻止脚把身体拉走。
-
-- **跟随** 让当前点继承上游的平移，默认开启。选择上游时保留当前位置，可输入相对 X、Y 后按 Enter 调整。关闭跟随后，图层本身的长度和关节约束依然生效。
-- **阻断** 阻止约束反推当前点，仍可直接拖动、跟随或通过位置轨道驱动。橙色圆点表示阻断。
-- **锁定** 把点锁在当前世界位置，显示为红色方心。右键可切换。直接拖动、上游、越界联动和动画均无法移动它。解锁后另外两个开关不变，原关键帧仍保留。
-- 这些开关是工程级设置。全身姿势和独立位置关键帧使用世界坐标，已有独立目标优先于继承位移。旧工程的橙色方心仍沿用旧版固定，可点图钉解除。
-
-## 做一个能弯腿、换鞋的角色
-
-1. Ctrl+N 新建。拖入透明 PNG。图片按各自尺寸等比缩至最长边不超过 400 个画布单位，透明留白保留。需要整组对齐时，请让图片使用同一画布。摆放模式下拖动未绑定图层。滚轮缩放，中键平移，点「适配」复位。
-2. 选大腿图层，点「刚性」，按 A 依次点髋和膝。选小腿层，再点同一个膝，随后点脚踝。鞋子只需绑定脚踝。共享点要落在各层贴图矩形内。对髋开启阻断，按 V 拖脚踝。需要锁住整张躯干，可在刚性躯干上固定两个不同的点。
-3. 右侧「限制」尽量保持长度，「联动」在超出可达范围时会带动整个连通组，保留旧版固定的移动行为，遇到锁定或阻断则不整体平移。「拉伸」允许改变长度。关节设置里可指定有符号转角、质量、影响权重与滑轨。复杂闭环或互斥约束可能漂移。
-4. 单张手臂选「柔性」，按肩、肘、腕的顺序放点并固定肩。按 M 查看网格。网格页可生成稀疏网格，左键加顶点，右键删顶点。笔刷左键涂硬，右键恢复柔性。防翻转会减小整层变形，极端动作仍需检查。
-5. 在第 0 帧按 K 记录，点时间尺换到第 24 帧，拖动脚踝，再按 K 记录。选鞋子，点「＋ 添加贴图」。自动记录开启时会写入阶跃换图关键帧。贴图库可按缩略图选择、改名、替换原图或调整顺序，删除时须指定其他贴图接替已有引用。
-6. 在「效果」页保存多层套装，或叠加头发、裙摆等效果。启用和排序都会改变结果。原位替换贴图会影响所有用到它的片段。
-
-## 编辑与播放
-
-| 操作 | 用法 |
-| --- | --- |
-| F1 | 快速上手、最近工程和自动恢复 |
-| A / V / F | 加锚点、拖动、绝对锁定。Shift 框选可动点 |
-| R | 零点或单点图层显示手柄。橙圈旋转，蓝块缩放，Ctrl 吸附，Esc 放弃当前拖动 |
-| Ctrl+D | 复制选中图层及独立的位置和动画数据 |
-| 图层面板 | 拖动排序，拖到组名上加入组。清空搜索后可拖动。锁定限制直接编辑，关联点仍能带动图层 |
-| 共享锚点 | 选中后从右侧跳转到连接层。「拆为独立点」保留轨道，「仅解除本层」断开连接。删除共享点会再次确认 |
-| 空格 / 左右键 | 播放或暂停、逐帧移动 |
-| K / Delete | 在活动轨道记录，或删除选中的关键帧。未聚焦时间轴时 Delete 删除当前锚点 |
-| 时间轴 | 点击轨道名选择属性，拖框多选，Ctrl 拖动复制，Ctrl+C / V 复制粘贴。滚轮翻行，Ctrl 滚轮缩放，Shift 滚轮平移，拖上边缘改变高度 |
-| 曲线 | 选中关键帧后设置向下一帧的插值，可拖动贝塞尔手柄。贴图和事件为瞬时切换 |
-| 片段名 / ＋片段 | 切换、重命名、删除、等比变速、从基础姿势新建或复制。时长按钮保留原帧号，等比变速会同时缩放事件和导出范围。参考音频保持原速 |
-
-全身姿势记录位置和贴图，独立轨道优先。关闭自动记录后，换帧前记得在对应轨道按 K。精确变换会同时移动相连图层及其关键帧。组只用于整理。
-
-Ctrl+Z / Y 撤销与重做，Ctrl+O 打开，Ctrl+S 保存，Ctrl+Shift+S 另存。未保存且暂停编辑时约每 30 秒写一份恢复副本，最多保留最近 12 份。恢复后需另存。磁盘上的工程被其他程序更改时会提示另存。
-
-## 导出和依赖
-
-在顶栏选择 PNG、GIF、WebP、MP4 或 MOTION。导出设置可保存取景、分辨率与帧范围。终点不重复输出。取消后已生成的 PNG 可能保留在单独的导出目录内。MOTION 保留角色空间坐标，仅裁切时间。
-
-- 基本编辑、PNG 序列和 MOTION 可使用随包引擎。GIF、WebP 和 MP4 编码另需 PATH 上的 FFmpeg。MP4 不支持透明，宽高须为偶数。可导入 MP3 试听并选择随 MP4 输出，Shift+Delete 移除音频。
-- PSD 是可选导入功能。使用 uv 运行 scripts/setup-psd.ps1 安装依赖。可读取像素层、偏移、组名、顺序、可见性和透明度，特殊混合、图层蒙版、文本和调整层可能与原图不同。
-- 工程包含完整图片和参考音频。大文件会消耗内存，请使用可信素材。插件由宿主注册，尚无 WASM 沙箱。只在这台 Windows 机器上完成了整体图形验证。
-
-## 从源码验证
-
-基础测试只需编辑器、Godot 播放器源码和引擎。完整验证还要求同级目录中有 anchor-rust 和 anchor-spec。
+安装 Godot 4.8 标准版、Rust 1.94+ 和平台链接器。把三个仓库克隆到同一目录，在 PowerShell 中执行以下命令。将 Godot 加入 PATH 或把 GODOT 设为引擎可执行文件路径。
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test.ps1
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup-psd.ps1
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/verify.ps1
+git clone https://github.com/conganeordo/anchor-rust.git
+git clone https://github.com/conganeordo/anchor-godot.git
+git clone https://github.com/conganeordo/anchor-editor.git
+cd anchor-editor
+./scripts/sync-runtime.ps1
 ```
 
-完整验证需要 uv、Rust/Cargo、FFmpeg 与 ffprobe，并允许打开图形窗口。测试使用 .local 目录。可选的 Windows 发布构建见 [QA.md](docs/QA.md)。
+同步脚本编译本机播放器。随后用 Godot 导入 project.godot 并按 F5。Windows 也可直接双击 Anchor.cmd，它会在源码启动时自动同步。
+
+## 第一个动作
+
+1. 打开内置星际猫，选中需要绑定的图层。按 A，在贴图内单击添加锚点。已有锚点可以直接使用。
+2. 按 V 拖动锚点，观察连接层。在第 0 帧按 K 记录姿势。
+3. 点时间尺第 24 帧，移动锚点并再次按 K。按空格播放，Ctrl+Shift+S 另存工程。
+
+[星际猫图解教程](docs/Anchor-快速上手.html) 可下载后用浏览器打开。也可以用 Ctrl+O 打开[宝箱](examples/gallery/chest.anchor.json)、[旗帜](examples/gallery/flag.anchor.json)或[八足角色](examples/gallery/spider.anchor.json)。
+
+## 制作与接入
+
+- [工作区、编辑操作与导出](docs/Guide.md) · [层序与批量绑定](docs/DELIVERY.md)
+- [造型与接触](docs/Authoring.md) · [连接与修正](docs/Connections.md) · [连续形变](docs/Deformation.md)
+- [二次运动与体检](docs/SecondaryMotion.md) · [关键帧、姿势与自动化](docs/AnimationTools.md)
+- [接入 Godot 和 Rust](docs/RUNTIME.md) · [开发与验证](docs/Development.md)
+
+开发预览版 · Compatibility · [MIT](LICENSE)

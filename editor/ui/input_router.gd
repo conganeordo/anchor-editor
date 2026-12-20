@@ -176,7 +176,7 @@ static func motion(host,e,m,p):
 				host.r.solve(host.stage.active,target)
 				if before.distance_to(host.r.points[host.stage.active].p)<0.01 and before.distance_to(target)>0.5:
 					if prior!=null:
-						for i in host.r.points.size(): host.r.points[i].p=prior[0][i].p
+						for i in host.r.points.size(): host.r.points[i].p=prior.points[i].p
 					host.refresh("锚点受限 · 检查上游、锁定和刚性连接，或拖动图层整体")
 					return
 			if host.channel!="p": host.channel="pose"
@@ -222,6 +222,9 @@ static func _unhandled_key_input(host,e):
 		return
 	match e.keycode:
 		KEY_F1: host.show_help()
+		KEY_F2: host.reference.toggle()
+		KEY_F3: host.reference.settings()
+		KEY_F4: preload("../animation/contacts.gd").show(host)
 		KEY_SPACE: host.toggle_play()
 		KEY_K: host.timeline.insert_key()
 		KEY_A: host.set_tool(1)

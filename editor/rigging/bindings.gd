@@ -16,6 +16,11 @@ static func split(r,index,id):
 	var next=r.points.size()
 	r.points.append(copy)
 	l.ids[slot]=next
+	if l.has("strip"):
+		var k=l.strip.pins.find(id)
+		if k>=0: l.strip.pins[k]=next
+	for f in l.get("fields",[]):
+		if f.pin==id: f.pin=next
 	for pose in r.poses(): pose.p.append(pose.p[id])
 	# A joint referencing the old pin should keep pointing at its actual
 	# neighbour. Cross-layer hinges are removed if the connection is cut.
@@ -45,6 +50,7 @@ static func prune_hinges(r,affected):
 static func unbind(r,l,id):
 	var j=l.ids.find(id)
 	if j<0: return
+	if l.get("strip",{}).get("terminal",false) and (l.ids.size()<=2 or l.strip.pins[2]==id): l.strip.erase("terminal")
 	if l.ids.size()==1:
 		# With no remaining pivot the renderer rotates around the image
 		# centre. Preserve that centre, including a non-central pivot.

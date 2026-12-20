@@ -59,6 +59,17 @@ func show_for(e):
 		numbers.add_child(spin)
 	report.custom_minimum_size=Vector2(500,110)
 	box.add_child(report)
+	var quality=Button.new()
+	quality.text="逐帧质量体检 · 预览 / 烘焙 / 过渡"
+	box.add_child(quality)
+	quality.pressed.connect(func():
+		var opts=options()
+		if opts.titles.is_empty():
+			report.text="至少选择一个片段"
+			return
+		var editor=host
+		editor.close_dialog(self)
+		preload("quality_dialog.gd").open.call_deferred(editor,opts.titles,opts.loop))
 	report.text="使用各片段的取景与导出范围。检查后显示错误和提示。"
 	confirmed.connect(review)
 	canceled.connect(host.close_dialog.bind(self))

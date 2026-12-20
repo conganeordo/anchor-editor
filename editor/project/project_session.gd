@@ -28,6 +28,22 @@ func reset(file="",unsaved=false):
 func dirty():
 	return revision!=saved_revision
 
+func capture(rig,frame,selected,active,animating,channel):
+	return {
+		"points":rig.points.duplicate(true),
+		"layers":rig.layers.duplicate(true),
+		"clips":rig.clips.duplicate(true),
+		"current":rig.current, "mode":rig.mode, "frame":frame,
+		"selected":selected, "active":active, "animating":animating, "channel":channel
+	}
+
+func restore_rig(rig,state):
+	rig.points=state.points
+	rig.layers=state.layers
+	rig.clips=state.clips
+	rig.current=state.current
+	rig.mode=state.mode
+
 func remember(snapshot):
 	history.append([revision,snapshot])
 	if history.size()>60: history.pop_front()

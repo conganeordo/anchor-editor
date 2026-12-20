@@ -28,6 +28,8 @@ static func run(e):
 	e.select(4)
 	e.seek(24)
 	e.cycle()
+	# The editor starts in manual key mode. Commit the texture before seeking.
+	e.record_property("variant")
 	e.seek(23)
 	if r.layers[4].variant!=0: return false
 	e.seek(24)
@@ -143,6 +145,8 @@ static func run(e):
 	e.channel="opacity"
 	e.seek(0)
 	e.curve=[0.0,1.0]
+	e.auto_key=true
+	e.animating=true
 	e.change_opacity("0")
 	e.seek(100)
 	e.change_opacity("100")
@@ -183,6 +187,7 @@ static func run(e):
 		if top.title!="鞋子" or top.group!="服饰" or top.origin!=Vector2(-75,20) or absf(top.opacity-0.502)>0.01: return false
 		print("PASS PSD group, Unicode, order, opacity, offset")
 	e.reset_doc(e.Demo.make())
+	e.auto_key=true
 	e.save_skin("A")
 	e.r.layers[4].variant=1
 	e.save_skin("B")

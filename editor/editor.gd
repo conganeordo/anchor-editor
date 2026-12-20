@@ -11,6 +11,7 @@ const LayerActions=preload("res://editor/rigging/layer_actions.gd")
 const Appearance=preload("res://editor/rigging/appearance.gd")
 const Welcome=preload("res://editor/ui/welcome.gd")
 const Demo=preload("res://examples/demo.gd")
+const OnionPreview=preload("res://editor/animation/onion_preview.gd")
 const Rig=preload("res://addons/anchor/rigging/rig.gd")
 const Doc=preload("res://addons/anchor/core/document.gd")
 const Stage=preload("res://addons/anchor/rendering/stage.gd")
@@ -48,6 +49,7 @@ var drag_started=false
 var down_at=Vector2.ZERO
 var r=Demo.make()
 var stage=Stage.new()
+var reference=preload("res://editor/ui/reference.gd").new()
 var font=SystemFont.new()
 var tool=0
 var dragging=""
@@ -81,6 +83,8 @@ func _ready():
 	stage.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	stage.clip_contents=true
 	add_child(stage)
+	stage.add_child(reference)
+	stage.draw.connect(reference.queue_redraw)
 	add_child(timeline)
 	timeline.setup(self)
 	chrome.setup(self)
@@ -244,7 +248,7 @@ func refresh(msg=""):
 	queue_redraw()
 
 func snapshot():
-	return [r.points.duplicate(true),r.layers.duplicate(true),r.clips.duplicate(true),r.mode,frame,stage.selected,stage.active,r.current,animating,channel]
+	return session.capture(r,frame,stage.selected,stage.active,animating,channel)
 
 func remember():
 	playing=false
@@ -259,22 +263,20 @@ func back(src,dst):
 	stage.ghosts.clear()
 	stage.trajectory.clear()
 	timeline.detach()
-	r.points=s[0]
-	r.layers=s[1]
-	r.clips=s[2]
-	r.current=s[7]
-	animating=s[8]
-	channel=s[9]
-	r.mode=s[3]
-	frame=s[4]
-	select(s[5])
-	stage.active=s[6]
+	session.restore_rig(r,s)
+	animating=s.animating
+	channel=s.channel
+	frame=s.frame
+	select(s.selected)
+	stage.active=s.active
 	refresh("已恢复编辑状态")
 
 func reset_doc(next,file="",unsaved=false):
 	playing=false
 	timer=0
 	session.reset(file,unsaved)
+	reference.restore(file)
+	stage.paint_channel="weights"
 	auto_key=false
 	recovery_time=""
 	Welcome.add(file)
@@ -305,10 +307,10 @@ func ensure_record_base():
 		r.ensure_rest()
 		return
 	var prev=session.previous()
-	if prev[0].size()!=r.points.size() or prev[1].size()!=r.layers.size() or prev[7]!=r.current:
+	if prev.points.size()!=r.points.size() or prev.layers.size()!=r.layers.size() or prev.current!=r.current:
 		r.ensure_rest()
 		return
-	r.ensure_rest({"p":prev[0].map(func(a):return a.p),"v":prev[1].map(func(l):return l.variant)})
+	r.ensure_rest({"p":prev.points.map(func(a):return a.p),"v":prev.layers.map(func(l):return l.variant)})
 
 func record():
 	if channel=="order":
@@ -324,7 +326,7 @@ func record():
 		var prior_value=obj.get(channel,default_value)
 		if not history.is_empty():
 			var previous=session.previous()
-			var prior=previous[0] if channel=="p" else previous[1]
+			var prior=previous.points if channel=="p" else previous.layers
 			var idx=stage.active if channel=="p" else stage.selected
 			if idx>=0 and idx<prior.size(): prior_value=prior[idx].get(channel,default_value)
 			elif channel=="p" and idx>=0: prior_value=r.clips[r.current].rest.p[idx]
@@ -808,26 +810,7 @@ func ghosts():
 	stage.ghosts.clear()
 	stage.trajectory.clear()
 	if not onion or playing or exporting: return
-	# Sample a private rig so inspection cannot change locks or layer defaults.
-	var preview=Rig.new()
-	preview.points=r.points.duplicate(true)
-	preview.layers=r.layers.duplicate(true)
-	preview.clips=r.clips
-	preview.current=r.current
-	preview.mode=r.mode
-	for offset in range(-ghost_count,ghost_count+1):
-		var t=frame+offset*ghost_step
-		if offset==0 or t<0 or t>LAST: continue
-		preview.sample(t)
-		for i in preview.draw_order():
-			var l=preview.layers[i]
-			if l.visible: stage.ghosts.append([preview.triangles(l),preview.geometry(l),preview.uvs(l),l.assets[l.variant].tex,offset])
-	if show_path and stage.active>=0 and stage.active<r.points.size():
-		var steps=mini(64,LAST)
-		for i in steps+1:
-			preview.sample(float(i)*LAST/steps)
-			stage.trajectory.append(preview.points[stage.active].p)
-	stage.queue_redraw()
+	OnionPreview.draw(r,stage,frame,ghost_count,ghost_step,show_path)
 
 func add_effect(id):
 	Appearance.add_effect(self,id)

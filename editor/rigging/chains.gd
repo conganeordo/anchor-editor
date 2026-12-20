@@ -88,6 +88,17 @@ static func clone(e,root,mirror,delta,suffix):
 		a.p=transform_point.call(a.p)
 		e.map_track(a,transform_point)
 		if a.has("parent") and mapping.has(a.parent): a.parent=mapping[a.parent]
+		if a.has("attachment"):
+			var f=a.attachment
+			f.direction=mapping.get(f.direction,f.direction)
+			f.origin=transform_point.call(f.origin)
+			if mirror:
+				f.axis.x*=-1
+				f.offset.x*=-1
+				f.angle*=-1
+				var lo=f.min_angle
+				f.min_angle=-f.max_angle
+				f.max_angle=-lo
 		if a.has("rail"):
 			a.rail=transform_point.call(a.rail)
 			if mirror: a.axis=180-a.axis
@@ -97,12 +108,24 @@ static func clone(e,root,mirror,delta,suffix):
 			if mirror: a.hinge=[h[0],h[1],-h[3],-h[2]]
 		r.points.append(a)
 		for pose in r.poses(): pose.p.append(transform_point.call(pose.p[i]))
+	var first=r.layers.size()
 	for i in layers:
 		var l=r.layers[i].duplicate(true)
+		if l.has("seams"):
+			l.seams=l.seams.filter(func(s):return s.other in layers)
+			for s in l.seams:
+				s.other=first+layers.find(s.other)
+				if mirror: s.overlap*=-1
 		l.title+=suffix
+		for f in l.get("fields",[]): f.pin=mapping.get(f.pin,f.pin)
+		if l.has("strip"): l.strip.pins=l.strip.pins.map(func(id):return mapping.get(id,id))
 		l.ids=l.ids.map(func(id): return mapping[id])
 		l.origin=transform_point.call(l.origin+l.size/2)-l.size/2
 		if mirror:
+			for f in l.get("fields",[]):
+				f.rest.x=1.0-f.rest.x
+				f.center.x=1.0-f.center.x
+			if l.has("cut"): l.cut.reverse()
 			for j in l.local.size(): l.local[j].x=l.size.x-l.local[j].x
 			if l.has("coords"):
 				for j in l.coords.size(): l.coords[j].x=1.0-l.coords[j].x
@@ -122,6 +145,13 @@ static func clone(e,root,mirror,delta,suffix):
 			for key in c.get("order",[]): key.value.insert(key.value.find(i)+1,r.layers.size())
 		r.layers.append(l)
 		for pose in r.poses(): pose.v.append(pose.v[i])
+	for clip in r.clips.values():
+		for c in clip.get("contacts",[]).duplicate(true):
+			if not c.pins.all(func(k):return mapping.has(k)): continue
+			c.pins=c.pins.map(func(k):return mapping[k])
+			c.targets=c.targets.map(transform_point)
+			if mirror: c.displacement.x*=-1
+			clip.contacts.append(c)
 	e.select(r.layers.size()-layers.size())
 	e.stage.active=mapping[root]
 	e.refresh("已复制 %d 个锚点、%d 个图层"%[ids.size(),layers.size()])

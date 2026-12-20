@@ -19,6 +19,10 @@ static func key_order(host,order):
 
 # Map old layer IDs through structural edits without changing keyed depth.
 static func remap_order(r,ids,copy_of=-1):
+	for layer in r.layers:
+		if not layer.has("seams"): continue
+		layer.seams=layer.seams.filter(func(s): return s.other in ids)
+		for seam in layer.seams: seam.other=ids.find(seam.other)
 	for c in r.clips.values():
 		for k in c.get("order",[]):
 			var next=[]
@@ -103,6 +107,7 @@ static func duplicate_layer(host):
 	host.timeline.reset()
 	var l=host.r.layers[i].duplicate(true)
 	l.title+=" 副本"
+	l.erase("seams")
 	l.locked=false
 	l.origin+=Vector2(16,16)
 	for j in l.ids.size():
@@ -112,6 +117,12 @@ static func duplicate_layer(host):
 			var local=host.r.layers[i].ids.find(a.parent)
 			if local<0: host.PinActions.detach_parent(a)
 			else: a.parent=host.r.points.size()-j+local
+		if a.has("attachment"):
+			var dir=host.r.layers[i].ids.find(a.attachment.direction)
+			if dir<0: a.erase("attachment")
+			else:
+				a.attachment.direction=host.r.points.size()-j+dir
+				a.attachment.origin+=Vector2(16,16)
 		a.p+=Vector2(16,16)
 		host.map_track(a,func(pos): return pos+Vector2(16,16))
 		if a.has("rail"): a.rail+=Vector2(16,16)
@@ -154,14 +165,32 @@ static func transform_island(host,delta,factor,angle):
 	host.remember()
 	var transform_pos=func(p): return center+delta+(p-center).rotated(angle)*factor
 	for k in ids:
+		if host.r.points[k].has("attachment"):
+			var f=host.r.points[k].attachment
+			f.origin=transform_pos.call(f.origin)
+			f.axis=f.axis.rotated(angle)*factor
+			f.offset=f.offset.rotated(angle)*factor
 		if host.r.points[k].has("rail"):
 			host.r.points[k].rail=transform_pos.call(host.r.points[k].rail)
 			host.r.points[k].axis+=rad_to_deg(angle)
 		host.map_track(host.r.points[k],transform_pos)
 		host.r.points[k].p=transform_pos.call(host.r.points[k].p)
 		for s in host.r.poses(): s.p[k]=transform_pos.call(s.p[k])
+	for clip in host.r.clips.values():
+		for c in clip.get("contacts",[]):
+			if not c.pins.all(func(id):return id in ids): continue
+			c.targets=c.targets.map(transform_pos)
+			c.displacement=c.displacement.rotated(angle)*factor
+			c.tolerance*=factor
 	for j in group:
 		var obj=host.r.layers[j]
+		for s in obj.get("seams",[]):
+			s.radius*=factor
+			if s.has("slide"): s.slide*=factor
+			if s.get("mode")=="distance":
+				s.start*=factor
+				s.end*=factor
+			s.overlap*=factor
 		obj.origin=transform_pos.call(obj.origin+obj.size/2)-obj.size*factor/2
 		obj.angle=obj.get("angle",0.0)+angle
 		obj.size*=factor

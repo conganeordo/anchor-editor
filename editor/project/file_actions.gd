@@ -78,6 +78,7 @@ static func file_action(host,kind,path):
 		if not host.session.save(host.r,path):
 			host.refresh(host.session.error)
 			return
+		host.reference.persist(path)
 		host.Welcome.add(path)
 		host.refresh("已保存 "+path)
 		if after.is_valid(): after.call_deferred()
