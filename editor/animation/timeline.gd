@@ -346,7 +346,7 @@ func _gui_input(event):
 		mouse_at=event.position
 		mouse_default_cursor_shape=Control.CURSOR_VSIZE if event.position.y<=6 else Control.CURSOR_ARROW
 		queue_redraw()
-		if action!="": motion(event)
+		if action!="": motion(event.position)
 	elif event is InputEventMouseButton:
 		if event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 			if event.pressed:
@@ -432,8 +432,8 @@ func press(event):
 			else: insert_key()
 			action=""
 
-func motion(event):
-	endpoint=event.position
+func motion(at):
+	endpoint=at
 	match action:
 		"resize":
 			e.timeline_pref=clampi(e.timeline_height-roundi(endpoint.y-start.y),156,int(e.size.y)-328)
@@ -454,6 +454,9 @@ func motion(event):
 						selections.append({"lane":states[i],"t":t})
 
 func release(at):
+	# The release can arrive beyond the last mouse motion, even on a short drag.
+	if action=="keys" or (action=="rect" and at.distance_to(start)>=4):
+		motion(at)
 	var prev=action
 	action=""
 	if prev=="keys" and delta!=0:

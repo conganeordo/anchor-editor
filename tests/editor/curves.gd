@@ -15,8 +15,12 @@ func run():
 	var sheet=editor.timeline
 	var start=sheet.position+Vector2(sheet.px(0)-13,sheet.row_y(0)-7)
 	var stop=sheet.position+Vector2(sheet.px(25),sheet.row_y(0)+7)
+	send_mouse(start,true)
+	send_mouse(stop,false)
+	await settle()
+	expect(sheet.selections.map(func(m): return m.t)==[0,24],"selection without motion events")
 	await drag(start,stop)
-	expect(sheet.selections.size()==2,"two-key selection")
+	expect(sheet.selections.map(func(m): return m.t)==[0,24],"two-key selection")
 	if not failures.is_empty():
 		quit(1)
 		return
