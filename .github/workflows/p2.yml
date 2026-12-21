@@ -72,6 +72,21 @@ jobs:
           "$GODOT" --headless --path . --script res://tests/overlays.gd -- "$PWD/samples.json"
           cargo run --manifest-path ../anchor-rust/Cargo.toml --locked --release --example compare_overlays -- art/Orbit.anchor.json samples.json
           "$GODOT" --headless --path . --script res://tests/tree.gd
+      - name: Editor input replay
+        working-directory: anchor-editor
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          set -eo pipefail
+          for scenario in ui_replay workflow; do
+            xvfb-run -a "$GODOT" --audio-driver Dummy --path . --quit-after 5000 \
+              --script "res://tests/integration/$scenario.gd" -- --export-workflow 2>&1 | tee "$scenario.log"
+            grep -q '^PASS ' "$scenario.log"
+            if grep -Eq 'ERROR:|^FAIL ' "$scenario.log"; then exit 1; fi
+          done
+          test -s .local/workflow/joint.png
+          test -s .local/workflow/replay.jsonl
+          grep -q 'blocked by /root/Cover' .local/workflow/driver/checks.jsonl
       - name: Graphical editing and incremental exports
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
