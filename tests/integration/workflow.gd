@@ -2,6 +2,7 @@ extends "res://tests/integration/ui_driver.gd"
 
 const Art=preload("res://examples/lamp/art.gd")
 var paths=[]
+var motion_name="lamp.motion.json"
 
 func run():
 	start_trace("replay" if visual else "headless")
@@ -183,7 +184,7 @@ func export_by_ui(fmt):
 		var sub=dir.path_join(leaf)
 		if fmt=="motion":
 			var source=sub.path_join("clip.motion.json")
-			var target=output.path_join("lamp.motion.json")
+			var target=output.path_join(motion_name)
 			expect(DirAccess.copy_absolute(source,target)==OK,"motion output")
 		else:
 			var files=DirAccess.get_files_at(sub)
@@ -202,31 +203,35 @@ func export_by_ui(fmt):
 		return
 	expect(false,"export directory created for "+fmt)
 
-func compare_playback():
+func compare_playback(project_name="工作灯.anchor.json"):
 	var player=preload("res://addons/anchor/playback/motion_player.gd").new()
 	player.playing=false
 	editor.add_child(player)
-	if not player.load_file(output.path_join("lamp.motion.json")):
+	if not player.load_file(output.path_join(motion_name)):
 		expect(false,"Godot player reads motion")
 		return
 	var raw=preload("res://addons/anchor/playback/anchor_player.gd").new()
 	raw.playing=false
 	editor.add_child(raw)
-	if not raw.load_file(output.path_join("工作灯.anchor.json")):
+	if not raw.load_file(output.path_join(project_name)):
 		expect(false,"Godot player reads editable project")
 		return
+	var visible=range(raw.view.rig.layers.size()).filter(func(i):return raw.view.rig.layers[i].visible)
 	var worst=0.0
 	for t in range(editor.LAST):
 		raw.seek(t)
 		var frame=player.data.frames[t]
+		if frame.size()!=visible.size():
+			expect(false,"visible layer count")
+			return
 		for i in frame.size():
-			var pts=raw.view.geo[i]
+			var pts=raw.view.geo[visible[i]]
 			if pts.size()!=frame[i].xy.size():
 				expect(false,"topology matches")
 				return
 			for j in pts.size():
 				worst=maxf(worst,pts[j].distance_to(frame[i].xy[j]))
-			expect(raw.view.rig.layers[i].variant==frame[i].variant,"variant matches")
+			expect(raw.view.rig.layers[visible[i]].variant==frame[i].variant,"variant matches")
 	print("Full clip maximum vertex difference ",worst)
 	expect(worst<0.02,"baked motion matches reopened project")
 	raw.queue_free()

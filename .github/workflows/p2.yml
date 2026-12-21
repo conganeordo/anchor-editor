@@ -80,12 +80,20 @@ jobs:
           set -eo pipefail
           "$GODOT" --headless --path . --script res://tests/editor/regions.gd
           "$GODOT" --headless --path . --script res://tests/editor/mesh_refine.gd
-          for scenario in ui_replay workflow capsule binding_assistant refine shapes; do
+          "$GODOT" --headless --path . --script res://tests/editor/frame_checks.gd
+          for scenario in ui_replay workflow capsule binding_assistant refine shapes inspect prop; do
             xvfb-run -a "$GODOT" --audio-driver Dummy --path . --quit-after 5000 \
               --script "res://tests/integration/$scenario.gd" -- --export-workflow --split-checks 2>&1 | tee "$scenario.log"
             grep -q '^PASS ' "$scenario.log"
             if grep -Eq 'ERROR:|^FAIL ' "$scenario.log"; then exit 1; fi
           done
+          for scenario in binding_assistant review; do
+            xvfb-run -a "$GODOT" --audio-driver Dummy --path . --quit-after 5000 \
+              --script "res://tests/integration/$scenario.gd" -- --playback 2>&1 | tee "$scenario-playback.log"
+            grep -q '^PASS ' "$scenario-playback.log"
+            if grep -Eq 'ERROR:|^FAIL ' "$scenario-playback.log"; then exit 1; fi
+          done
+          test -s .local/workflow/review/capsule.png
           test -s .local/workflow/joint.png
           test -s .local/workflow/replay.jsonl
           grep -q 'blocked by /root/Cover' .local/workflow/driver/checks.jsonl

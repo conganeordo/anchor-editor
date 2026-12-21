@@ -29,7 +29,7 @@ func sheet_fixture(paths):
 	return path
 
 func run():
-	output=output.path_join("capsule")
+	output=output.path_join("capsule-first" if "--first-run" in OS.get_cmdline_user_args() else "capsule")
 	start_trace("baseline" if precut else "split")
 	var paths=parts()
 	var sheet=sheet_fixture(paths)
