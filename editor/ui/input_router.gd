@@ -48,6 +48,12 @@ static func _gui_input(host,e):
 		return
 	if host.snap: p=p.snapped(Vector2(8,8))
 	if e is InputEventMouseMotion:
+		# A release outside the window may be missing. Never move the previous
+		# selection on the way to the next press.
+		if host.dragging in ["pin","multi","rigid","image"] and not (e.button_mask & MOUSE_BUTTON_MASK_LEFT):
+			host.dragging=""
+			host.panels.stale=true
+			host.indicators.queue_redraw()
 		motion(host,e,m,p)
 		return
 	if not e is InputEventMouseButton: return

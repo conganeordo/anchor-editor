@@ -153,3 +153,11 @@ func diagnose():
 	expect(diag.scans==count,"no scans during drag")
 	expect(editor.r.points[2].p.distance_to(Vector2(38,-115))>2,"real drag")
 	expect(await wait_until(func():return diag.scans==count+1,"post drag"),"one scan after release")
+
+	var pos=editor.r.points[2].p
+	var from=design(pos.x+200,pos.y+200)
+	send_mouse(from,true)
+	expect(editor.dragging=="pin","pin pressed")
+	move(from+Vector2(90,0),false)
+	expect(editor.dragging=="" and editor.r.points[2].p==pos,"unpressed hover after missing release")
+	send_mouse(from+Vector2(90,0),false)
