@@ -79,7 +79,7 @@ jobs:
         run: |
           set -eo pipefail
           "$GODOT" --headless --path . --script res://tests/editor/regions.gd
-          for scenario in ui_replay workflow capsule; do
+          for scenario in ui_replay workflow capsule binding_assistant; do
             xvfb-run -a "$GODOT" --audio-driver Dummy --path . --quit-after 5000 \
               --script "res://tests/integration/$scenario.gd" -- --export-workflow --split-checks 2>&1 | tee "$scenario.log"
             grep -q '^PASS ' "$scenario.log"

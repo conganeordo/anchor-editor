@@ -51,6 +51,7 @@ var r=Demo.make()
 var stage=Stage.new()
 var reference=preload("res://editor/ui/reference.gd").new()
 var font=SystemFont.new()
+var recent_split={}
 var tool=0
 var dragging=""
 var last_pos=Vector2.ZERO
@@ -272,6 +273,7 @@ func back(src,dst):
 	refresh("已恢复编辑状态")
 
 func reset_doc(next,file="",unsaved=false):
+	recent_split.clear()
 	playing=false
 	timer=0
 	session.reset(file,unsaved)

@@ -254,12 +254,7 @@ func suggest():
 			pickable.erase(nearest)
 			spans[side].append(nearest)
 			var uv=l.coords[nearest]
-			for ray in [Vector2.RIGHT,Vector2.LEFT,Vector2.DOWN,Vector2.UP]:
-				for step in 33:
-					var probe=uv+ray*step/l.size
-					if probe.x<0 or probe.y<0 or probe.x>1 or probe.y>1 or img.get_pixelv(Vector2i(probe*Vector2(img.get_size()-Vector2i.ONE))).a<0.5:
-						margin=minf(margin,step)
-						break
+			margin=preload("res://editor/rigging/binding_plan.gd").margin(img,uv,l.size,int(margin))
 	inputs.radius.value=maxf(4,margin*2)
 	refresh()
 	details.text+="  ·  实色余量 %.1f px（最多测 32），建议 ≥ 3 px"%margin

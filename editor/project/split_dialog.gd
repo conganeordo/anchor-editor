@@ -169,11 +169,13 @@ func commit():
 	source.visible=false
 	var ratio=source.size/Vector2(image.get_size())
 	var first=rig.layers.size()
+	host.recent_split.clear()
 	for j in model.parts.size():
 		var part=model.parts[j]
 		var pos=source.origin+Vector2(part.box.position)*ratio
 		var layer=rig.layer("%s · %02d"%[source.title,j+1],Regions.crop(image,part),pos,[],source.soft)
 		layer.size=Vector2(part.box.size)*ratio
+		host.recent_split[layer.assets[0].tex.get_instance_id()]=true
 		for field in ["group","opacity","base_opacity"]:
 			if source.has(field):layer[field]=source[field]
 	host.fit_keys()

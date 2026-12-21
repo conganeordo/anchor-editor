@@ -26,6 +26,8 @@ godot --path . --script res://tests/integration/workflow.gd -- --export-workflow
 
 [角色制作回放](../tests/integration/capsule.gd)用示例猫的头盔和两只鞋组装三层角色。导入整张素材表，预览拆分并验证各部件的位置。追加 `-- --split-checks` 测试双向切割、多选合并、取消、撤销与重做。追加 `-- --precut` 回放撤销整图后改用三张 PNG 的旧流程。回放覆盖放错锚点后的撤销、四个片段的制作与预览、保存工程及导出当前跳跃片段。Godot 播放器从保存的工程读取全部片段，依次切换待机、走路、跑步、跳跃和待机。
 
+[辅助绑定回放](../tests/integration/binding_assistant.gd)在拆分角色和工作灯上分别用手动和辅助方式放置相同的三个点，核对坐标、所属图层和整批撤销。运行 `godot --path . --script res://tests/integration/binding_assistant.gd`，查看 `.local/workflow/assistant/binding.jsonl` 中各阶段的 `binding_time`。计时包含输入和等待，验收用的撤销、重做单独记录。追加 `-- --review` 保存预览截图，此时截图开销也计入用时。追加 `-- --playback` 可在角色绑定后转入四个动作的制作、导出和播放。
+
 [工作灯回放](../tests/integration/workflow.gd)从空文档导入五张图片，绑定锚点、拖动关节、切换贴图、记录关键帧，保存后重开，再从格式菜单分别导出 Motion 和 PNG。文件选择使用 Godot 内嵌窗口。系统原生选择器和桌面拖入需在对应平台单独验证。
 
 [输入驱动](../tests/integration/ui_driver.gd)提供按名称选择图层、点击属性按钮、时间尺定位、拖拽、键盘输入和带超时的条件等待。新增场景继承驱动并实现 `run()`，用 `start_trace("名称")` 启用日志。用界面输入修改工程，读取工程状态做断言。
