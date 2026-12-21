@@ -78,9 +78,10 @@ jobs:
           LIBGL_ALWAYS_SOFTWARE: "1"
         run: |
           set -eo pipefail
-          for scenario in ui_replay workflow; do
+          "$GODOT" --headless --path . --script res://tests/editor/regions.gd
+          for scenario in ui_replay workflow capsule; do
             xvfb-run -a "$GODOT" --audio-driver Dummy --path . --quit-after 5000 \
-              --script "res://tests/integration/$scenario.gd" -- --export-workflow 2>&1 | tee "$scenario.log"
+              --script "res://tests/integration/$scenario.gd" -- --export-workflow --split-checks 2>&1 | tee "$scenario.log"
             grep -q '^PASS ' "$scenario.log"
             if grep -Eq 'ERROR:|^FAIL ' "$scenario.log"; then exit 1; fi
           done

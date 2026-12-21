@@ -308,7 +308,10 @@ func build_inspector():
 	h=row()
 	for idx in 3:
 		button(h,["绑定","网格","效果"][idx],show_tab.bind(idx),tab==idx,["link","mesh","fx"][idx])
-	if tab==0: binding_panel(l)
+	if tab==0:
+		if l.ids.is_empty() and not l.has("coords"):
+			button(row(),"拆分图层",preload("../project/split_dialog.gd").launch.bind(e),false,"layers")
+		binding_panel(l)
 	elif tab==1: mesh_panel(l,i)
 	else: effects_panel(l)
 	if section("变换",transform_tools.bind(l)):

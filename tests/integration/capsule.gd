@@ -3,11 +3,14 @@ extends "res://tests/integration/ui_driver.gd"
 const Demo=preload("res://examples/demo.gd")
 const Player=preload("res://addons/anchor/playback/anchor_player.gd")
 
+var precut="--precut" in OS.get_cmdline_user_args()
+
 func parts():
+	DirAccess.make_dir_recursive_absolute(output.path_join("inputs"))
 	var source=Demo.make()
 	var paths=[]
 	for item in [[10,"01 Capsule"],[4,"02 Left"],[8,"03 Right"]]:
-		var path=output.path_join(item[1]+".png")
+		var path=output.path_join("inputs/"+item[1]+".png")
 		var file=FileAccess.open(path,FileAccess.WRITE)
 		file.store_buffer(Marshalls.base64_to_raw(source.layers[item[0]].assets[0].png))
 		file.close()
@@ -21,13 +24,13 @@ func sheet_fixture(paths):
 		var part=Image.load_from_file(paths[i])
 		part.convert(Image.FORMAT_RGBA8)
 		sheet.blit_rect(part,Rect2i(Vector2i.ZERO,part.get_size()),offsets[i])
-	var path=output.path_join("Sheet.png")
+	var path=output.path_join("inputs/Sheet.png")
 	expect(sheet.save_png(path)==OK,"prepare sheet")
 	return path
 
 func run():
 	output=output.path_join("capsule")
-	start_trace("baseline")
+	start_trace("baseline" if precut else "split")
 	var paths=parts()
 	var sheet=sheet_fixture(paths)
 	editor=load("res://editor/main.tscn").instantiate()
@@ -47,40 +50,94 @@ func run():
 	expect(await pick_path(sheet,[sheet]),"import sheet")
 	expect(editor.r.layers.size()==1,"single source layer")
 	await screenshot("sheet")
-	record_step("workaround",{"reason":"separate PNGs required for independent controls"})
-	await key(KEY_Z,true)
-	expect(editor.r.layers.is_empty(),"undo sheet import")
-	phase="import"
-	await click(editor.chrome.buttons["import"].box.get_center())
-	expect(await pick_path(paths[0],paths),"import three PNGs")
-	if editor.r.layers.size()!=3:
-		expect(false,"three pieces")
+	if precut:
+		record_step("workaround",{"reason":"separate PNGs required for independent controls"})
+		await key(KEY_Z,true)
+		expect(editor.r.layers.is_empty(),"undo sheet import")
+		phase="import"
+		await click(editor.chrome.buttons["import"].box.get_center())
+		expect(await pick_path(paths[0],paths),"import three PNGs")
+		await screenshot("import")
+		if not failures.is_empty():
+			quit(1)
+			return
+		await drag(design(200,200),design(284,332))
+		await drag(design(200,200),design(116,332))
+		await drag(design(200,200),design(200,166))
 	else:
-		await bind_parts()
+		await split_sheet()
+	if failures.is_empty():await bind_parts()
 	if failures.is_empty():await animate()
 	if failures.is_empty():await deliver()
 	record_step("total",{},started,"ok" if failures.is_empty() else "failed")
-	print("Capsule workflow ",Time.get_ticks_msec()-started," ms, ",failures)
+	print("PASS " if failures.is_empty() else "FAIL ","Capsule workflow ",Time.get_ticks_msec()-started," ms, ",failures)
 	quit(0 if failures.is_empty() else 1)
 
-func bind_parts():
-	await screenshot("import")
+func split_sheet():
+	phase="split"
+	await button("拆分图层")
+	var d=editor.get_node_or_null("SplitSheet")
+	expect(d!=null,"split preview")
+	if not d:return
+	await screenshot("split")
+	expect(d.model.parts.size()==3,"detect body and boots")
 	if not failures.is_empty():return
-	await drag(design(200,200),design(284,332))
-	await drag(design(200,200),design(116,332))
-	await drag(design(200,200),design(200,166))
+	if "--split-checks" in OS.get_cmdline_user_args():
+		var origin=d.preview.global_position+d.offset()
+		var scale=d.scale_factor()
+		for i in [1,2]:
+			await window_click(d,d.tools[i].get_global_rect().get_center())
+			await window_click(d,origin+Vector2(220,182)*scale)
+			expect(d.model.parts.size()==4,"cut "+str(i))
+			await window_click(d,origin+Vector2(140,135)*scale)
+			await window_click(d,origin+Vector2(290,234)*scale,true)
+			await window_click(d,d.join.get_global_rect().get_center())
+			expect(d.model.parts.size()==3,"merge "+str(i))
+		await window_click(d,d.get_cancel_button().get_global_rect().get_center())
+		expect(editor.r.layers.size()==1 and editor.r.layers[0].visible,"cancel keeps original")
+		await button("拆分图层")
+		d=editor.get_node_or_null("SplitSheet")
+		if not d:
+			expect(false,"reopen preview")
+			return
+	await window_click(d,d.get_ok_button().get_global_rect().get_center())
+	expect(editor.r.layers.size()==4 and not editor.r.layers[0].visible,"hide source")
+	if not failures.is_empty():return
+	var sheet=editor.r.layers[0]
+	var ratio=sheet.size/Vector2(440,480)
+	var images=[10,4,8]
+	var fixture=Demo.make()
+	var offsets=[Vector2(0,0),Vector2(48,380),Vector2(230,380)]
+	for i in 3:
+		var box=fixture.layers[images[i]].assets[0].tex.get_image().get_used_rect()
+		var part=editor.r.layers[i+1]
+		var expected=sheet.origin+(offsets[i]+Vector2(box.position))*ratio
+		expect(part.origin.distance_to(expected)<0.01 and part.size.distance_to(Vector2(box.size)*ratio)<0.01,"sheet placement "+str(i))
+	await screenshot("separated")
+	if "--split-checks" in OS.get_cmdline_user_args():
+		await key(KEY_Z,true)
+		expect(editor.r.layers.size()==1 and editor.r.layers[0].visible,"undo split")
+		await key(KEY_Y,true)
+		expect(editor.r.layers.size()==4 and not editor.r.layers[0].visible,"redo split")
+	if not failures.is_empty():return
+	await drag(design(108,357),design(124,303))
+	await drag(design(259,357),design(276,303))
+
+func bind_parts():
+	var foot=322 if precut else 296
+	var side=84 if precut else 76
 	phase="bind"
-	await layer_named("01 Capsule")
+	await layer_named("01 Capsule" if precut else "Sheet · 01")
 	await key(KEY_A)
 	await click(design(200,215))
 	expect(editor.r.points.size()==1,"add pin")
 	await key(KEY_Z,true)
 	expect(editor.r.points.is_empty(),"undo misplaced pin")
 	await click(design(200,195))
-	await layer_named("02 Left")
-	await click(design(116,322))
-	await layer_named("03 Right")
-	await click(design(284,322))
+	await layer_named("02 Left" if precut else "Sheet · 02")
+	await click(design(200-side,foot))
+	await layer_named("03 Right" if precut else "Sheet · 03")
+	await click(design(200+side,foot))
 	await key(KEY_V)
 	await screenshot("bound")
 	expect(editor.r.points.size()==3,"three controls")
@@ -106,6 +163,8 @@ func name_clip(title):
 	return false
 
 func animate():
+	var side=84 if precut else 76
+	var foot=122 if precut else 96
 	for title in ["idle","walk","run","jump"]:
 		phase=title
 		expect(await name_clip(title),"create "+title)
@@ -123,7 +182,7 @@ func animate():
 			await click_frame(frame)
 			for i in 3:
 				var start=editor.r.points[i].p
-				var target=Vector2([0,-84,84][i],[-5,122,122][i]+poses[frame][i])
+				var target=Vector2([0,-side,side][i],[-5,foot,foot][i]+poses[frame][i])
 				if start.distance_to(target)>0.1:
 					await drag(design(start.x+200,start.y+200),design(target.x+200,target.y+200))
 				expect(editor.r.points[i].p.distance_to(target)<0.5,"pose "+str(frame)+" control "+str(i))
@@ -161,6 +220,11 @@ func deliver():
 	root.add_child(player)
 	expect(player.load_file(target),"Godot load")
 	if not failures.is_empty():return
+	if not precut:
+		var layers=player.view.rig.layers
+		expect(layers.size()==4 and not layers[0].visible,"saved original stays hidden")
+		for i in layers.size():
+			expect(layers[i].origin.distance_to(editor.r.layers[i].origin)<0.01,"saved layer position "+str(i))
 	for title in ["idle","walk","run","jump","idle"]:
 		expect(player.play_clip(title,0.15),"switch "+title)
 		player.pause()
