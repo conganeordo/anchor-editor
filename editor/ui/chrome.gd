@@ -132,7 +132,7 @@ func draw():
 	if e.recovery_time!="":
 		room-=105
 		e.label_at(room+16,h-6,"恢复副本 "+e.recovery_time,DIM,11,101)
-	if e.tool==1:
+	if e.tool==1 and e.stage.selected>=0:
 		e.label_at(12,h-6,"点图添加 · 点已有点共享 · V 返回",ACCENT,12,197)
 		e.label_at(220,h-6,e.message,TEXT,12,room-208)
 	else:

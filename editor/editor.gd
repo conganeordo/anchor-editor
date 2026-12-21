@@ -420,6 +420,11 @@ func toggle_handles():
 	stage.handles.visible=show
 	refresh("拖橙圈旋转，拖蓝块缩放，Ctrl 吸附，Esc 取消，R 退出" if show else "已关闭变换手柄")
 
+func pin_hint():
+	if r.layers.is_empty(): return "先拖入图片或点击「导入图片」，再按 A 添加锚点"
+	if stage.selected<0: return "请先在左侧选中一个图层"
+	return "在所选图层上单击添加锚点"
+
 func set_tool(i):
 	stage.handles.visible=false
 	tool=i
@@ -429,7 +434,7 @@ func set_tool(i):
 		panels.scroller.scroll_vertical=0
 	panels.stale=true
 	stage.pins=true
-	refresh(["拖动锚点摆姿势，拖动未绑定图片可移动图层","选择左侧图层，在图案上单击","点击锚点切换绝对锁定状态"][tool])
+	refresh(["拖动锚点摆姿势，拖动未绑定图片可移动图层",pin_hint(),"点击锚点切换绝对锁定状态"][tool])
 
 func toggle_auto():
 	auto_key=not (auto_key and animating)

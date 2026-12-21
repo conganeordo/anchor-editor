@@ -137,7 +137,7 @@ static func relative_offset(host,text,id,axis):
 static func add_pin(host,p,id):
 	var i=host.stage.selected
 	if i<0:
-		host.refresh("请先在左侧选中一个图层")
+		host.refresh(host.pin_hint())
 		return
 	var l=host.r.layers[i]
 	if l.get("locked",false):
