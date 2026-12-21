@@ -246,7 +246,7 @@ func update():
 	prev_id=e.stage.active
 	prev_layer=e.stage.selected
 	var signature=[prev_layer,prev_id,search.text,e.r.draw_order()]
-	for l in e.r.layers: signature.append([l.title,l.get("group",""),l.variant,l.assets[l.variant].thumbnail,l.visible,l.get("locked",false)])
+	for l in e.r.layers: signature.append([e.Relations.linked(l,prev_id),l.title,l.get("group",""),l.variant,l.assets[l.variant].thumbnail,l.visible,l.get("locked",false)])
 	if signature!=tree_signature:
 		tree_signature=signature
 		rebuild_tree()
@@ -276,7 +276,7 @@ func rebuild_tree():
 			groups[group]=folder
 		var item=tree.create_item(groups.get(group,root))
 		item.set_metadata(0,j)
-		var linked=prev_id>=0 and prev_id in l.ids
+		var linked=e.Relations.linked(l,prev_id)
 		item.set_text(0,("◆ " if linked else "")+l.title)
 		item.set_icon(0,l.assets[l.variant].thumbnail)
 		item.set_icon_max_width(0,21)
@@ -418,7 +418,7 @@ func binding_panel(l):
 			label(h,e.r.points[id].get("title","锚点 "+str(id+1)))
 			pin_actions(h,id)
 		if id>=0:
-			var owners=e.Bindings.owners(e.r,id)
+			var owners=range(e.r.layers.size()).filter(func(j):return e.Relations.linked(e.r.layers[j],id))
 			h=row()
 			label(h,"当前锚点 · "+e.r.points[id].get("title","锚点 "+str(id+1)),Color("bcbaff"))
 			label(h,"关联 %d 层"%owners.size(),Color("bcbaff"),58)
@@ -433,7 +433,7 @@ func binding_panel(l):
 				for j in owners: select.add_item(e.r.layers[j].title)
 				select.item_selected.connect(func(k):
 					if k>0: choose_owner(owners[k-1],id))
-				if e.stage.selected in owners:
+				if e.stage.selected in owners and id in l.ids and e.Bindings.owners(e.r,id).size()>1:
 					icon_button(h,"split","拆为独立点",e.edit_binding.bind(true))
 					icon_button(h,"unlink","仅解除本层",e.edit_binding.bind(false))
 	h=row()

@@ -87,7 +87,7 @@ func inspect(r,geo,label,frame,values=null):
 			var threshold=s.width if mode=="probe" else minf(0.65,s.width)
 			if ratio<threshold:
 				rows.append("%s · %s    %s    连续覆盖 %.1f%% < %.1f%%"%[label,frame,title,ratio*100,threshold*100])
-			if values!=null: values.append({"index":i,"title":title,"ratio":ratio,"minimum":threshold,"hits":7,"jump":0.0})
+			if values!=null: values.append({"index":i,"other":s.other,"edge":s.edge,"title":title,"ratio":ratio,"minimum":threshold,"hits":7,"jump":0.0})
 			if mode=="probe": continue
 			var n=0
 			var depth=minf(absf(s.overlap)*0.3,2.0)
@@ -107,7 +107,7 @@ func inspect(r,geo,label,frame,values=null):
 			var key=str([i,s.edge,s.other])
 			var jump=delta.distance_to(previous.get(key,delta))
 			previous[key]=delta
-			if values!=null: values.append({"index":i,"title":l.title+" → "+r.layers[s.other].title,"hits":n,"jump":jump})
+			if values!=null: values.append({"index":i,"other":s.other,"edge":s.edge,"title":l.title+" → "+r.layers[s.other].title,"hits":n,"jump":jump})
 			if n<7 or jump>3:
 				rows.append("%s · %s    %s → %s    实色 %d/7    间距变化 %.2f px"%[label,frame,l.title,r.layers[s.other].title,n,jump])
 	return rows

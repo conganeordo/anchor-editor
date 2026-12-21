@@ -92,12 +92,16 @@ func draw():
 		e.label_at(66,65,str(e.r.layers.size()),DIM,11)
 		var picked=e.stage.selected>=0
 		var depth=e.r.draw_order().find(e.stage.selected)
+		add("stack",l-94,47,"layers","查看遮挡顺序 · 点击画布或 Alt+单击",e.relations.toggle.bind(e),e.relations.picking,26,"",not e.r.layers.is_empty())
 		add("duplicate",l-65,47,"copy","复制图层   Ctrl+D",e.duplicate_layer,false,26,"",picked)
 		add("add",l-35,47,"plus","导入新图层",e.browse.bind("import"),false,26)
 		e.rect(Rect2(0,end-33,l,1),BORDER)
 		add("up",6,end-29,"up","图层上移",e.move_layer.bind(1),false,26,"",picked and depth<e.r.layers.size()-1)
 		add("down",35,end-29,"down","图层下移",e.move_layer.bind(-1),false,26,"",depth>0)
 		add("group",64,end-29,"group","图层分组",e.edit_name.bind("group"),false,26,"",picked)
+		add("batch_layers",93,end-29,"settings","批量编辑图层",preload("res://editor/ui/batch_layers.gd").open.bind(e),false,26,"",not e.r.layers.is_empty())
+		var count=e.frame_checks.visible_rows().size()
+		add("issues",122,end-29,"check" if not count else "","当前帧检查 · 翻折和接缝",e.frame_checks.show.bind(e),count>0,26,("9+" if count>9 else "!"+str(count)) if count else "")
 		add("remove",l-34,end-29,"trash","删除图层",e.remove_layer,false,26,"",picked)
 	if e.RIGHT>0:
 		e.rect(Rect2(x,TOP,e.RIGHT,end-TOP),PANEL)

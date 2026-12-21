@@ -97,6 +97,9 @@ func prepare(r,i):
 	cache[key]=data
 	return data
 
+static func flipped(rest,cross):
+	return rest!=0 and cross*rest<=0
+
 func geometry(r,geo,t,rect):
 	for i in r.layers.size():
 		var l=r.layers[i]
@@ -110,7 +113,7 @@ func geometry(r,geo,t,rect):
 			var a=p[tri[k]]
 			var cross=(p[tri[k+1]]-a).cross(p[tri[k+2]]-a)
 			area+=absf(cross)
-			if mesh.signs[k/3]!=0 and cross*mesh.signs[k/3]<=0: flips+=1
+			if flipped(mesh.signs[k/3],cross): flips+=1
 		if flips: add(r,t,i,l.title,"三角翻转",flips,0,"个")
 		var ratio=absf(area/maxf(mesh.rest,0.00001)-1)*100
 		if ratio>30: add(r,t,i,l.title,"面积变化",ratio,30,"%")

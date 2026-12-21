@@ -63,6 +63,7 @@ static func _gui_input(host,e):
 			host.stage.box=Rect2()
 			host.refresh("框选了 %d 个可动点，拖动其中任意点一起移动"%host.stage.multi.size())
 		host.dragging=""
+		host.indicators.queue_redraw()
 		return
 	if e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 		var dir=1 if e.button_index==MOUSE_BUTTON_WHEEL_UP else -1
@@ -80,6 +81,9 @@ static func _gui_input(host,e):
 			host.queue_redraw()
 			return
 	if not host.stage.get_rect().has_point(m): return
+	if (host.relations.picking or e.alt_pressed) and e.button_index==MOUSE_BUTTON_LEFT:
+		host.relations.inspect(host,p)
+		return
 	host.last_pos=p
 	host.down_at=m
 	host.drag_started=false
@@ -201,6 +205,10 @@ static func _input(host,e):
 			host.panels.search.release_focus()
 			host.panels.stale=true
 			host.get_viewport().set_input_as_handled()
+		return
+	if e.keycode==KEY_ESCAPE and host.relations.picking:
+		host.relations.toggle(host)
+		host.get_viewport().set_input_as_handled()
 		return
 	if e.keycode==KEY_TAB and not e.ctrl_pressed:
 		host.get_viewport().set_input_as_handled()

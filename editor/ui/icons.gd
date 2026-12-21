@@ -1,6 +1,7 @@
 extends RefCounted
 ## Shared monochrome vectors. Rasterize once per size, tint at draw time.
 const PATHS={
+	"check":"M3 12l6 6L21 5",
 	"logo":"M12 2 21 18 12 15 3 18Z M12 15v7 M8 12h8",
 	"new":"M14 2H5v20h14V7z M14 2v6h5 M8 14h8 M12 10v8",
 	"open":"M3 19V5h7l2 3h8v3 M3 19l3-8h16l-3 8z",

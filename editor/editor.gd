@@ -49,6 +49,10 @@ var drag_started=false
 var down_at=Vector2.ZERO
 var r=Demo.make()
 var stage=Stage.new()
+const Relations=preload("res://editor/ui/relations.gd")
+var relations=Relations.new()
+var indicators=Node2D.new()
+var frame_checks=preload("res://editor/rigging/frame_checks.gd").new()
 var refine=preload("res://editor/rigging/refine_tool.gd").new()
 var reference=preload("res://editor/ui/reference.gd").new()
 var font=SystemFont.new()
@@ -88,6 +92,10 @@ func _ready():
 	stage.add_child(reference)
 	stage.draw.connect(reference.queue_redraw)
 	stage.draw.connect(refine.draw.bind(self))
+	stage.add_child(indicators)
+	stage.draw.connect(indicators.queue_redraw)
+	indicators.draw.connect(Relations.draw.bind(self))
+	indicators.draw.connect(frame_checks.draw.bind(self))
 	add_child(timeline)
 	timeline.setup(self)
 	chrome.setup(self)
@@ -243,6 +251,7 @@ func select(i):
 	queue_redraw()
 
 func refresh(msg=""):
+	frame_checks.schedule()
 	r.cursor=frame
 	if msg!="": message=msg
 	stage.rig=r
@@ -275,7 +284,9 @@ func back(src,dst):
 	refresh("已恢复编辑状态")
 
 func reset_doc(next,file="",unsaved=false):
+	frame_checks.reset()
 	recent_split.clear()
+	relations.picking=false
 	playing=false
 	timer=0
 	session.reset(file,unsaved)
@@ -366,6 +377,7 @@ func toggle_play():
 	queue_redraw()
 
 func _process(dt):
+	frame_checks.update(self)
 	panels.update()
 	timer+=dt
 	if not session.pending: timer=0
@@ -430,6 +442,7 @@ func pin_hint():
 	return "在所选图层上单击添加锚点"
 
 func set_tool(i):
+	relations.picking=false
 	stage.handles.visible=false
 	tool=i
 	if i==1:
