@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Patch=preload("res://editor/rigging/mesh_patch.gd")
+
 static func mirror_toggle(host):
 	host.mirror=not host.mirror
 
@@ -28,7 +30,12 @@ static func mesh_tool(host,i):
 	host.stage.handles.visible=false
 	if not host.r.layers[host.stage.selected].has("coords"): host.create_mesh(16,true)
 	host.tool=i
+	host.panels.stale=true
 	host.stage.mesh=true
+	if i==5:
+		host.playing=false
+		host.refresh("单击细分一个三角形，拖框加密中心落在框内的三角形 · V 返回")
+		return
 	var hint="左键涂刚性、右键恢复柔性，V 返回" if host.stage.paint_channel=="weights" else "左键增加、右键减弱 · V 返回"
 	host.refresh("左键添加、右键移除顶点，V 返回" if i==3 else hint)
 
@@ -100,7 +107,12 @@ static func edit_mesh(host,p,right):
 		if edges.any(func(edge):return nearest in edge):
 			host.refresh("请先解除使用该顶点的接缝")
 			return
+		var faces=Patch.remove(l,nearest)
+		if faces.is_empty():
+			host.refresh("移除该点会破坏边界，请选择其他顶点")
+			return
 		host.remember()
+		l.tris=faces
 		for edge in edges:
 			for k in 2:
 				if edge[k]>nearest: edge[k]-=1
@@ -112,11 +124,13 @@ static func edit_mesh(host,p,right):
 		if local==null or l.coords.size()>=5000: return
 		var u=local/l.size
 		if l.coords.any(func(t): return t.distance_to(u)<0.001): return
+		var plan=Patch.insert(l,u)
+		if plan.is_empty():return
 		host.remember()
-		l.coords.append(u)
-		l.weights.append(1.0)
-		for field in l.get("material",{}).values(): field.append(0.0)
-	host.r.MeshTools.triangulate(l)
+		l.coords.append(plan.uv)
+		l.tris=plan.tris
+		l.weights.append(Patch.interpolate(plan,l.weights))
+		for field in l.get("material",{}).values():field.append(Patch.interpolate(plan,field))
 	host.refresh()
 
 static func paint_at(host,p):

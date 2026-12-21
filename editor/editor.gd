@@ -49,6 +49,7 @@ var drag_started=false
 var down_at=Vector2.ZERO
 var r=Demo.make()
 var stage=Stage.new()
+var refine=preload("res://editor/rigging/refine_tool.gd").new()
 var reference=preload("res://editor/ui/reference.gd").new()
 var font=SystemFont.new()
 var recent_split={}
@@ -86,6 +87,7 @@ func _ready():
 	add_child(stage)
 	stage.add_child(reference)
 	stage.draw.connect(reference.queue_redraw)
+	stage.draw.connect(refine.draw.bind(self))
 	add_child(timeline)
 	timeline.setup(self)
 	chrome.setup(self)
@@ -571,6 +573,8 @@ func _exit_tree():
 	if use_preferences: Workspace.save_layout(self)
 
 func _notification(what):
+	if what in [NOTIFICATION_WM_CLOSE_REQUEST,NOTIFICATION_APPLICATION_FOCUS_OUT] and dragging=="refine":
+		refine.cancel(self)
 	if what in [NOTIFICATION_WM_CLOSE_REQUEST,NOTIFICATION_APPLICATION_FOCUS_OUT] and dragging=="handle":
 		dragging=""
 		stage.handles.finish(self,false)

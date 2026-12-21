@@ -28,6 +28,11 @@ static func _gui_input(host,e):
 	if not (e is InputEventMouseMotion or e is InputEventMouseButton): return
 	var m=e.position
 	var p=host.stage.world(m-host.stage.position)
+	if host.dragging=="refine":
+		if e is InputEventMouseMotion:host.refine.preview(host,p)
+		elif e.button_index==MOUSE_BUTTON_LEFT and not e.pressed:host.refine.finish(host,p)
+		elif e.button_index==MOUSE_BUTTON_RIGHT and e.pressed:host.refine.cancel(host)
+		return
 	if host.dragging=="handle":
 		if e is InputEventMouseMotion:
 			host.stage.handles.preview(host.stage,p,e.ctrl_pressed)
@@ -90,7 +95,9 @@ static func _gui_input(host,e):
 		return
 	if host.tool>=3:
 		host.playing=false
-		host.edit_mesh(p,e.button_index==MOUSE_BUTTON_RIGHT)
+		if host.tool==5:
+			if e.button_index==MOUSE_BUTTON_LEFT:host.refine.begin(host,p)
+		else:host.edit_mesh(p,e.button_index==MOUSE_BUTTON_RIGHT)
 		return
 	var id=host.stage.nearest(p) if host.stage.pins else -1
 	if id not in host.stage.multi: host.stage.multi.clear()
@@ -201,6 +208,10 @@ static func _input(host,e):
 
 static func _unhandled_key_input(host,e):
 	if host.get_viewport().gui_get_focus_owner() is LineEdit: return
+	if e is InputEventKey and e.pressed and e.keycode==KEY_ESCAPE and host.dragging=="refine":
+		host.refine.cancel(host)
+		host.get_viewport().set_input_as_handled()
+		return
 	if e is InputEventKey and e.pressed and e.keycode==KEY_ESCAPE and host.dragging=="handle":
 		host.dragging=""
 		host.stage.handles.finish(host,false)

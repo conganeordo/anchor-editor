@@ -344,6 +344,9 @@ func mesh_panel(l,i):
 	icon_button(h,"brush","笔刷",e.mesh_tool.bind(4),e.tool==4)
 	if l.has("weights"):
 		h=row()
+		button(h,"局部加密",e.mesh_tool.bind(5),e.tool==5,"mesh").tooltip_text="单击细分，拖框加密 · Esc 取消"
+		label(h,"%d 顶点"%l.coords.size(),Color("aaaab4"),82)
+		h=row()
 		icon_button(h,"link","图层接缝与焊接",preload("../rigging/seam_dialog.gd").launch.bind(e))
 		var channel=OptionButton.new()
 		channel.name="MaterialChannel"

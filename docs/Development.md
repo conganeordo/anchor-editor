@@ -30,6 +30,8 @@ godot --path . --script res://tests/integration/workflow.gd -- --export-workflow
 
 [工作灯回放](../tests/integration/workflow.gd)从空文档导入五张图片，绑定锚点、拖动关节、切换贴图、记录关键帧，保存后重开，再从格式菜单分别导出 Motion 和 PNG。文件选择使用 Godot 内嵌窗口。系统原生选择器和桌面拖入需在对应平台单独验证。
 
+[局部加密回放](../tests/integration/refine.gd)沿用工作灯流程，在第 24 帧给电线绘制权重、框选预览、取消、单击细分和反向拖框，再验证手动增删点、撤销重做、保存重开和全片段烘焙。运行 `godot --path . --script res://tests/integration/refine.gd`，对照 `.local/workflow/refine/` 下的 `preview.png` 与 `refined.png`。运行 `godot --headless --path . --script res://tests/editor/mesh_refine.gd` 检查三角形绕序、边界、四个材料通道插值和顶点上限。
+
 [输入驱动](../tests/integration/ui_driver.gd)提供按名称选择图层、点击属性按钮、时间尺定位、拖拽、键盘输入和带超时的条件等待。新增场景继承驱动并实现 `run()`，用 `start_trace("名称")` 启用日志。用界面输入修改工程，读取工程状态做断言。
 
 回放结果位于 `.local/workflow/`。
