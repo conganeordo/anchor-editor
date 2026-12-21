@@ -1,0 +1,115 @@
+extends "res://tests/integration/ui_driver.gd"
+
+func run():
+	output=output.path_join("shapes")
+	start_trace("shapes")
+	var demo=preload("res://examples/demo.gd").make()
+	var inputs=output.path_join("inputs")
+	DirAccess.make_dir_recursive_absolute(inputs)
+	var paths=[]
+	for k in 2:
+		var image=Image.create_empty(180,300,false,Image.FORMAT_RGBA8)
+		for part in [[3,0,54,0],[4,k,0,176]]:
+			var bitmap=demo.layers[part[0]].assets[part[1]].tex.get_image()
+			bitmap.convert(Image.FORMAT_RGBA8)
+			image.blend_rect(bitmap,Rect2i(Vector2i.ZERO,bitmap.get_size()),Vector2i(part[2],part[3]))
+		paths.append(inputs.path_join("boot%d.png"%k))
+		image.save_png(paths.back())
+	editor=load("res://editor/main.tscn").instantiate()
+	root.add_child(editor)
+	await settle()
+	await click(editor.chrome.buttons.new.box.get_center())
+	await button("导入图片")
+	expect(await pick_path(paths[0],[paths[0]]),"load leg")
+	await button("＋ 添加贴图")
+	expect(await pick_path(paths[1]),"variant")
+	await key(KEY_A)
+	for y in [78,158,254,310]:await click(design(200,y))
+	await key(KEY_V)
+	expect(editor.r.points.size()==4,"four controls")
+	if failures.is_empty():await component()
+	if failures.is_empty():await influence()
+	if failures.is_empty():await persist()
+	if failures.is_empty():print("PASS guided component, field painting and replay")
+	quit(int(not failures.is_empty()))
+
+func component():
+	phase="component"
+	await button("网格")
+	await button("一体组件")
+	var d=editor.get_node_or_null("ContinuousPart")
+	expect(d!=null and d.valid,"ordered controls")
+	if not failures.is_empty():return
+	await window_click(d,d.variants.get_global_rect().get_center())
+	var menu=d.variants.get_popup()
+	expect(menu.visible,"texture list")
+	await window_click(menu,Vector2(55,12))
+	expect(d.layer.variant==0 and editor.r.layers[0].variant==1,"preview skin only")
+	var origin=Vector2(d.position)+d.canvas.global_position
+	await drag(origin+d.screen(d.original[1]),origin+d.screen(d.original[1]+Vector2(26,0)))
+	expect(d.rig.points[1].p.distance_to(d.original[1])>5,"bend preview")
+	await screenshot("bend")
+	await window_click(d,d.get_ok_button().get_global_rect().get_center())
+	expect(editor.r.layers[0].has("strip") and editor.r.layers[0].strip.terminal,"terminal")
+	await key(KEY_Z,true)
+	expect(not editor.r.layers[0].has("strip"),"undo")
+	await key(KEY_Y,true)
+	expect(editor.r.layers[0].has("strip"),"redo")
+
+func influence():
+	phase="paint"
+	await click(design(200,78),MOUSE_BUTTON_RIGHT)
+	await click(design(200,158))
+	await button("网格")
+	await button("影响绘制")
+	var d=editor.get_node_or_null("PinInfluence")
+	expect(d!=null and d.active==1,"selected pin")
+	if not failures.is_empty():return
+	var origin=Vector2(d.position)+d.canvas.global_position
+	var at=origin+d.screen(Vector2(0,-42))
+	var old=d.heat.duplicate()
+	await drag(at,at+Vector2(0,44))
+	expect(d.layer.fields.size()>1 and not editor.r.layers[0].has("fields"),"stroke stays in preview")
+	expect(d.heat!=old,"responsive heat map")
+	await screenshot("paint")
+	var count=d.layer.fields.size()
+	await click(at,MOUSE_BUTTON_RIGHT)
+	expect(d.layer.fields.size()<count,"erase local fields")
+	var undo=d.options.find_children("*","Button",true,false).filter(func(b):return b.text=="撤销上一笔")
+	await window_click(d,undo[0].get_global_rect().get_center())
+	expect(d.layer.fields.size()==count,"restore painted fields")
+	await window_click(d,d.probe.get_global_rect().get_center())
+	move(at)
+	send_mouse(at,true)
+	move(at+Vector2(30,0),true)
+	await settle()
+	expect(d.rig.points[0].p==d.original[0] and d.rig.points[1].p.distance_to(d.original[1])>1,"fixed neighbor")
+	await screenshot("probe")
+	send_mouse(at+Vector2(30,0),false)
+	await settle()
+	await window_click(d,d.get_ok_button().get_global_rect().get_center())
+	expect(editor.r.layers[0].has("fields"),"paint commit")
+	await key(KEY_Z,true)
+	expect(not editor.r.layers[0].has("fields"),"paint undo")
+	await key(KEY_Y,true)
+
+func persist():
+	phase="reopen"
+	await key(KEY_K)
+	await click_frame(12)
+	await drag(design(200,158),design(218,158))
+	await key(KEY_K)
+	var path=output.path_join("shape.anchor.json")
+	await key(KEY_S,true)
+	expect(await pick_path(path),"save")
+	var expected=editor.stage.geo[0].duplicate()
+	await click(editor.chrome.buttons.new.box.get_center())
+	await key(KEY_O,true)
+	expect(await pick_path(path),"open")
+	if not failures.is_empty():return
+	var l=editor.r.layers[0]
+	expect(l.has("strip") and l.has("fields") and l.assets.size()==2,"surface persisted")
+	var drift=0.0
+	for j in expected.size():drift=maxf(drift,expected[j].distance_to(editor.stage.geo[0][j]))
+	expect(drift<0.01,"geometry drift "+str(drift))
+	await screenshot("reopened")

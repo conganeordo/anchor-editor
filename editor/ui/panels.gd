@@ -339,6 +339,9 @@ func show_tab(index):
 
 func mesh_panel(l,i):
 	var h=row()
+	button(h,"影响绘制",preload("../rigging/influence_dialog.gd").open.bind(e),false,"brush")
+	button(h,"一体组件",preload("../rigging/component_dialog.gd").open.bind(e),false,"link")
+	h=row()
 	button(h,"生成网格",e.mesh_dialog,false,"mesh")
 	icon_button(h,"pin","顶点",e.mesh_tool.bind(3),e.tool==3)
 	icon_button(h,"brush","笔刷",e.mesh_tool.bind(4),e.tool==4)
