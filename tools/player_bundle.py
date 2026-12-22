@@ -7,6 +7,7 @@ def install(source: Path, dest: Path, data: Path):
     for dirname in ("addons/anchor", "samples"):
         (dest / dirname).mkdir(parents=True, exist_ok=True)
     runtime = source / "addons/anchor"
+    copy2(runtime / "LICENSE", dest / "addons/anchor/LICENSE")
     libraries = [runtime / "bin" / name for name in (
         "anchor_godot.dll", "libanchor_godot.so", "libanchor_godot.dylib")
         if (runtime / "bin" / name).is_file()]

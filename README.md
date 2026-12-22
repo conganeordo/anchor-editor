@@ -2,6 +2,18 @@
 
 用共享锚点连接图层，在时间轴上制作动作。一个点可以带动整层，多个点可以让连续贴图弯曲。支持导出图集、视频和可在 Godot 或 Rust 播放的动画。
 
+## 下载 v0.10.0
+
+在 [GitHub Releases](https://github.com/conganeordo/anchor-editor/releases/tag/v0.10.0) 选择适合的压缩包。
+
+| 文件 | 用途 |
+| --- | --- |
+| `Anchor-Windows-x64.zip` | 完整解压到可写目录，双击 `Anchor/Anchor.cmd`。已包含 Godot 和 Rust 运行时。 |
+| `Anchor-Godot.zip` | 用 Godot 4.8 标准版导入 `GodotPlayer/project.godot`，按 F5 对照播放原工程和烘焙动作。内置 Windows x64 动态库。 |
+| `Anchor-source.zip` | 同一版本的编辑器、Godot 插件、Rust 核心和格式规范源码。完整解压后四个目录保持并列。 |
+
+便携包里可以双击 `examples/Lamp.cmd` 打开工作灯，或用 `examples/Gallery.cmd` 试播八足角色、宝箱和旗帜。视频及 GIF、WebP 编码需另装 FFmpeg，PSD 导入需配置 [Python 环境](docs/Guide.md#导出和依赖)。
+
 ## 从源码启动
 
 安装 Godot 4.8 标准版、Rust 1.94+ 和平台链接器。把三个仓库克隆到同一目录，在 PowerShell 中执行以下命令。将 Godot 加入 PATH 或把 GODOT 设为引擎可执行文件路径。
@@ -31,4 +43,4 @@ cd anchor-editor
 - [二次运动与体检](docs/SecondaryMotion.md) · [关键帧、姿势与自动化](docs/AnimationTools.md)
 - [接入 Godot 和 Rust](docs/RUNTIME.md) · [开发与验证](docs/Development.md)
 
-开发预览版 · Compatibility · [MIT](LICENSE)
+v0.10.0 · Compatibility · [MIT](LICENSE)

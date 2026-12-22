@@ -1,4 +1,4 @@
-"""Build an auditable Windows preview from a clean verified Git checkout."""
+"""Package a Windows release from a clean verified Git checkout."""
 from __future__ import annotations
 
 import argparse
@@ -6,6 +6,7 @@ import hashlib
 import json
 import io
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -110,16 +111,28 @@ def smoke(archive_path):
                 raise RuntimeError("unexpected empty preview")
 
 
+def build_binaries():
+    target = LOCAL / "release-target"
+    env = os.environ.copy()
+    flags = env.get("CARGO_ENCODED_RUSTFLAGS", "").split("\x1f") if "CARGO_ENCODED_RUSTFLAGS" in env else env.get("RUSTFLAGS", "").split()
+    for path, alias in [(Path.home(), "/home"), (ROOT.parent, "/workspace")]:
+        for spelling in sorted({str(path), path.as_posix()}):
+            flags.append(f"--remap-path-prefix={spelling}={alias}")
+    env["CARGO_ENCODED_RUSTFLAGS"] = "\x1f".join(flags)
+    for manifest in (NATIVE, MANIFEST):
+        run("cargo", "build", "--manifest-path", manifest, "--release", "--locked",
+            "--target-dir", target, env=env)
+    return target / "release"
+
+
 def build(engine, out, report):
-    # Optional release job. Publishing a repository never requires this step.
     projects = [ROOT, *(ROOT.parent / name for name in COMPONENTS)]
     revisions = {}
     for repo in projects:
         if output("git", "-C", repo, "status", "--porcelain"):
             raise RuntimeError(f"commit edits in {repo.name} before packaging")
         revisions[repo.name] = output("git", "-C", repo, "rev-parse", "HEAD")
-    run("cargo", "build", "--manifest-path", NATIVE, "--release", "--locked",
-        "--target-dir", NATIVE.parent / "target")
+    binaries = build_binaries()
     out.mkdir(parents=True, exist_ok=False)
     app = out / "Anchor"
     with zipfile.ZipFile(out / "Anchor-source.zip", "x") as source:
@@ -139,16 +152,15 @@ def build(engine, out, report):
                             part.extract(entry, app)
                     lib = Path("addons/anchor/bin/anchor_godot.dll")
                     (app / lib.parent).mkdir(exist_ok=True)
-                    shutil.copy2(NATIVE.parent / "target/release" / lib.name, app / lib)
+                    shutil.copy2(binaries / lib.name, app / lib)
                     (app / "addons/anchor/LICENSE").write_bytes(part.read("LICENSE"))
     rev = "\n".join(f"{name} {sha}" for name, sha in revisions.items())
     (app / "runtime").mkdir()
     shutil.copy2(engine, app / "runtime/Godot.exe")
     (app / "runtime/.gdignore").touch()
     licenses(app / "notices", engine)
-    run("cargo", "build", "--manifest-path", MANIFEST, "--release", "--locked")
-    cargo = json.loads(output("cargo", "metadata", "--manifest-path", MANIFEST, "--no-deps", "--format-version", "1"))
-    rust = Path(cargo["target_directory"]) / "release/anchor-runtime.exe"
+    rust = binaries / "anchor-runtime.exe"
+    shutil.copy2(MANIFEST.parent / "LICENSE", app / "notices/anchor-runtime.txt")
     shutil.copy2(rust, app / rust.name)
     samples = app / "samples"
     samples.mkdir(exist_ok=True)
@@ -159,8 +171,9 @@ def build(engine, out, report):
     if len(list((samples / "parts").iterdir())) != 6:
         raise RuntimeError("unexpected sample source list")
     run(rust, samples / "lamp.anchor.json", samples / "preview.gif", "--size", "448x448")
+    version = re.search(r'^config/version="([^"]+)"', (app / "project.godot").read_text(encoding="utf-8"), re.M)[1]
     (app / "BUILD.txt").write_text(
-        f"Anchor preview\n{rev}\nGodot {output(engine, '--version')}\n{output('rustc','--version')}\n",
+        f"Anchor {version}\n{rev}\nGodot {output(engine, '--version')}\n{output('rustc','--version')}\n",
         encoding="utf-8")
     player = out / "GodotPlayer"
     player_bundle.install(app, player, samples)
@@ -184,7 +197,7 @@ def build(engine, out, report):
         for file in sorted(out.iterdir()):
             if file.is_file() and file.name!="SHA256SUMS.txt":
                 sums.write(f"{digest(file)}  {file.name}\n")
-    print(f"PASS verified portable preview {out}")
+    print(f"PASS verified portable release {out}")
 
 
 if __name__ == "__main__":

@@ -18,6 +18,7 @@ static func run(e):
 	var m=e.stage.position+e.stage.center()+foot*e.stage.zoom
 	click(e,m,true)
 	var motion=InputEventMouseMotion.new()
+	motion.button_mask=MOUSE_BUTTON_MASK_LEFT
 	motion.position=m+Vector2(-40,-60)*e.stage.zoom
 	e._gui_input(motion)
 	click(e,motion.position,false)

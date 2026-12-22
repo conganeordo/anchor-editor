@@ -6,7 +6,7 @@ $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path -Parent $PSScriptRoot)
 . "$PSScriptRoot/godot.ps1"
 $Engine = Resolve-AnchorGodot $Engine
-if (!$Directory) { $Directory = Join-Path 'build' ("preview-" + (git rev-parse --short HEAD)) }
+if (!$Directory) { $Directory = Join-Path 'build' ("release-" + (git rev-parse --short HEAD)) }
 if (Test-Path -LiteralPath $Directory) { throw 'Output exists. Supply a new -Directory.' }
 if (git status --porcelain) { throw 'Commit editor edits before packaging.' }
 $Python = '.local/psd/Scripts/python.exe'
