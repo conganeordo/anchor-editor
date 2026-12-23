@@ -14,7 +14,7 @@ static func header(r):
 	return data
 
 static func sample(r,t):
-	r.sample(t)
+	r.sample(t,1.0,false,false,true)
 	if not r.native.prepare(r): return []
 	var frame=[]
 	var meshes=r.geometry_all(true)
@@ -39,7 +39,8 @@ static func markers(r):
 		if title=="": continue
 		var angle=0.0
 		if a.has("parent"): angle=(a.p-r.points[a.parent].p).angle()
-		row[title]=[a.p.x,a.p.y,angle]
+		var position=a.p+r.presentation_offset
+		row[title]=[position.x,position.y,angle]
 	return row
 
 static func start(r,path,first=0,count=-1,include_markers=false):

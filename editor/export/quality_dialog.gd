@@ -142,13 +142,13 @@ func review():
 				info.text="检查 %s   %d / %d"%[clip,t,r.duration]
 				await host.get_tree().process_frame
 				if not is_instance_valid(self) or not visible: return
-			r.sample(t)
+			r.sample(t,1.0,false,false,true)
 			var geo=r.geometry_all(true)
 			actor.seek(t)
 			scan.inspect(r,geo,t)
 			scan.compare_frame(r,geo,t,Bake.sample(baked,t),actor.view.geo)
 		if cycles.button_pressed:
-			r.sample(r.duration)
+			r.sample(r.duration,1.0,false,false,true)
 			scan.movement(r,r.duration)
 			scan.loop_end(r,r.duration)
 		if titles.size()>1:

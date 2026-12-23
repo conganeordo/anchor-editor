@@ -152,11 +152,12 @@ func movement(r,t):
 	var velocity=[]
 	for i in r.points.size():
 		var pt=r.points[i]
-		now.append(pt.p)
+		var position=pt.p+r.presentation_offset
+		now.append(position)
 		var axis=pt.p-r.points[pt.parent].p if pt.has("parent") else Vector2.ZERO
 		dirs.append(axis)
 		if last.size():
-			velocity.append((pt.p-last[i])*r.fps)
+			velocity.append((position-last[i])*r.fps)
 			if minf(axis.length(),last_dirs[i].length())>0.001:
 				var a=absf(rad_to_deg(axis.angle_to(last_dirs[i])))
 				if a>45: add(r,t,-1,pt.get("title",str(i+1)),"锚点角度突变",a,45,"°",i)

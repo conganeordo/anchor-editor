@@ -104,7 +104,7 @@ func sequence(host):
 	canvas.rig=rig
 	for i in count:
 		if cancelled: break
-		rig.sample(config.start+i)
+		rig.sample(config.start+i,1.0,false,false,true)
 		canvas.refresh()
 		progress.emit("渲染  %d / %d   ·   %d × %d"%[i+1,count,config.width,config.height],float(i)/count)
 		await RenderingServer.frame_post_draw

@@ -25,6 +25,10 @@ static func drop_point(host,k):
 	host.stage.multi.clear()
 	for layer in host.r.layers: host.Bindings.unbind(host.r,layer,k)
 	preload("res://addons/anchor/core/contacts.gd").remove_pin(host.r,k)
+	for clip in host.r.clips.values():
+		if not clip.has("in_place"): continue
+		if clip.in_place.pin==k: clip.erase("in_place")
+		elif clip.in_place.pin>k: clip.in_place.pin-=1
 	host.r.points.remove_at(k)
 	for a in host.r.points:
 		if a.has("attachment"):

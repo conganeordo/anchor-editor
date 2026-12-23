@@ -21,7 +21,7 @@ Confirm-AnchorResult
 Confirm-AnchorResult
 & $Python tools/compare.py
 Confirm-AnchorResult
-foreach ($case in 'integration/ui_replay', 'editor/clips', 'editor/curves', 'editor/variants', 'editor/handles', 'editor/startup', 'editor/workspace', 'editor/direction', 'editor/pin_workflow', 'editor/reference', 'editor/attachment', 'editor/surfaces','editor/interfaces','editor/creative', 'editor/contacts', 'editor/hinged_case', 'integration/delivery') {
+foreach ($case in 'integration/ui_replay', 'editor/clips', 'editor/curves', 'editor/variants', 'editor/handles', 'editor/startup', 'editor/workspace', 'editor/direction', 'editor/pin_workflow', 'editor/reference', 'editor/attachment', 'editor/surfaces','editor/interfaces','editor/creative', 'editor/contacts', 'editor/hinged_case', 'integration/delivery', 'integration/travel') {
     $ui = & $Godot --audio-driver Dummy --path . --quit-after 900 --script "res://tests/$case.gd" 2>&1
     $ui
     if ($LASTEXITCODE -or ($ui -match 'ERROR:|^FAIL ') -or !($ui -match '^PASS ')) {
@@ -59,6 +59,7 @@ function Compare-AnchorClip($Source, $Motion) {
     & cargo run --manifest-path ../anchor-rust/Cargo.toml --quiet --release --locked --example compare -- $Source $Motion
     Confirm-AnchorResult
 }
+Compare-AnchorClip .local/workflow/travel/jump.anchor.json .local/workflow/travel/jump.motion.json
 Compare-AnchorClip .local/workflow/deformation.anchor.json .local/workflow/deformation.motion.json
 Compare-AnchorClip .local/workflow/secondary.anchor.json .local/workflow/secondary.motion.json
 Compare-AnchorClip .local/workflow/hose.anchor.json .local/workflow/hose.motion.json

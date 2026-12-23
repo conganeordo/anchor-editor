@@ -2,6 +2,10 @@
 
 两种输入都能用于 Godot 和 Rust。可编辑工程使用 `anchor=2`，按时间重新计算关节和网格。动作包使用 `anchor_motion=1`，记录单片段的可见图层和逐帧顶点。编辑器选择 MOTION 即可生成。后者可以播放宿主不支持的插件效果，代价是文件变大，中间帧按邻近顶点线性插值。
 
+## 原地播放
+
+编辑器 v0.11.0 可为片段选择参考锚点和原地轴。可编辑工程需要同版源码构建的运行时，Windows x64 可直接使用发行包附带的 Godot 示例中的插件。Motion 文件已写入修正后的顶点及挂点，可继续用支持 AVM1 的播放器读取。游戏应通过自身的角色逻辑应用真实位移。Godot 的 `show_authored_motion` 可在调用 `seek` 前开启，以预览可编辑工程的原始轨迹。
+
 ## Godot 4.8
 
 从源码接入时，先在与 anchor-rust 平级的 anchor-godot 仓库中执行 `pwsh -File scripts/build-native.ps1`。将 `anchor-godot/addons/anchor/` 的内容和仓库根目录的 LICENSE 复制到游戏的 `addons/anchor/`。如需独立示例，可解压选择性构建的 Anchor-Godot.zip，导入 GodotPlayer/project.godot。左边播放工程，右边播放动作包。空格切换播放，R 反向，方向键逐帧，Home 归零。这个工程不依赖编辑器。可将 `addons/anchor` 整个复制到自己的项目，保留 anchor.gdextension 和 bin 下对应平台的动态库。工程和动作包都依赖 AnchorCore。JSON 在导出游戏时要作为非资源文件一并打包。

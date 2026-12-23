@@ -81,7 +81,7 @@ jobs:
           "$GODOT" --headless --path . --script res://tests/editor/regions.gd
           "$GODOT" --headless --path . --script res://tests/editor/mesh_refine.gd
           "$GODOT" --headless --path . --script res://tests/editor/frame_checks.gd
-          for scenario in ui_replay workflow capsule binding_assistant refine shapes inspect prop; do
+          for scenario in ui_replay workflow capsule binding_assistant refine shapes inspect prop travel; do
             xvfb-run -a "$GODOT" --audio-driver Dummy --path . --quit-after 5000 \
               --script "res://tests/integration/$scenario.gd" -- --export-workflow --split-checks 2>&1 | tee "$scenario.log"
             grep -q '^PASS ' "$scenario.log"
@@ -93,6 +93,7 @@ jobs:
             grep -q '^PASS ' "$scenario-playback.log"
             if grep -Eq 'ERROR:|^FAIL ' "$scenario-playback.log"; then exit 1; fi
           done
+          cargo run --manifest-path ../anchor-rust/Cargo.toml --locked --release --example compare -- .local/workflow/travel/jump.anchor.json .local/workflow/travel/jump.motion.json
           test -s .local/workflow/review/capsule.png
           test -s .local/workflow/joint.png
           test -s .local/workflow/replay.jsonl

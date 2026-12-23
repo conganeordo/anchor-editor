@@ -2,9 +2,9 @@
 
 用共享锚点连接图层，在时间轴上制作动作。一个点可以带动整层，多个点可以让连续贴图弯曲。支持导出图集、视频和可在 Godot 或 Rust 播放的动画。
 
-## 下载 v0.10.0
+## 下载 v0.11.0
 
-在 [GitHub Releases](https://github.com/conganeordo/anchor-editor/releases/tag/v0.10.0) 选择适合的压缩包。
+在 [GitHub Releases](https://github.com/conganeordo/anchor-editor/releases/tag/v0.11.0) 选择适合的压缩包。
 
 | 文件 | 用途 |
 | --- | --- |
@@ -43,4 +43,4 @@ cd anchor-editor
 - [二次运动与体检](docs/SecondaryMotion.md) · [关键帧、姿势与自动化](docs/AnimationTools.md)
 - [接入 Godot 和 Rust](docs/RUNTIME.md) · [开发与验证](docs/Development.md)
 
-v0.10.0 · Compatibility · [MIT](LICENSE)
+v0.11.0 · Compatibility · [MIT](LICENSE)
